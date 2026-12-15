@@ -6,10 +6,11 @@ import json
 from pathlib import Path
 import secrets
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, unquote
 import webbrowser
 from guard.library import Library, inspect_app, config_text
 from guard.overview import overview
+from guard.scan import MAX_UPLOAD, ScanService
 
 ROOT = Path(__file__).resolve().parent
 ASSETS = {
@@ -77,6 +78,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.send({"error": "访问已过期，请刷新页面"}, 403)
         try:
             size = int(self.headers.get("Content-Length", "0"))
+            if self.path == "/api/scan/file":
+                if (
+                    not 0 < size <= MAX_UPLOAD
+                    or self.headers.get_content_type() != "application/octet-stream"
+                    or self.headers.get("Transfer-Encoding")
+                ):
+                    return self.send({"error": "请选择不超过 32 MiB 的文件"}, 400)
+                self.connection.settimeout(30)
+                name = unquote(self.headers.get("X-File-Name", ""))
+                body = self.rfile.read(size)
+                if len(body) != size:
+                    raise ValueError("上传不完整")
+                return self.send(self.server.scans.start("upload", name, body))
             if (
                 not 0 < size < 16384
                 or self.headers.get_content_type() != "application/json"
@@ -90,6 +104,12 @@ class Handler(BaseHTTPRequestHandler):
             lib = self.server.library
             if self.path == "/api/apps":
                 res = lib.list()
+            elif self.path == "/api/scan/status":
+                res = self.server.scans.status()
+            elif self.path == "/api/scan/run":
+                if obj:
+                    raise ValueError("只能扫描已配置的目录")
+                res = self.server.scans.start("samples")
             elif self.path == "/api/overview":
                 res = overview(lib)
             elif self.path in ("/api/save", "/api/remove"):
@@ -123,6 +143,7 @@ def create_server(port, settings):
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.nonce = secrets.token_hex(32)
     server.library = Library(settings)
+    server.scans = ScanService(settings.parent)
     return server
 
 

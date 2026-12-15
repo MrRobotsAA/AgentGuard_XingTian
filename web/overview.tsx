@@ -64,6 +64,7 @@ type Props = {
   scope: string;
   setScope: (id: string) => void;
   add: () => void;
+  scan: () => void;
   configure: (id?: string) => void;
   open: (app?: string, id?: string, entry?: number) => void;
 };
@@ -404,10 +405,12 @@ function Features({
   open,
   configure,
   show,
+  scan,
 }: {
   open: () => void;
   configure: () => void;
   show: (k: string) => void;
+  scan: () => void;
 }) {
   const [detail, select] = useState<Feature>();
   const [filter, setFilter] = useState("全部");
@@ -436,6 +439,12 @@ function Features({
       action: configure,
     },
     {
+      title: "下载物扫描",
+      icon: FileScan,
+      summary: "YARA 检测、npm 包检查与报告导出",
+      action: scan,
+    },
+    {
       title: "资产发现",
       icon: ScanSearch,
       summary: "识别本机智能体、插件与 MCP 服务",
@@ -446,12 +455,6 @@ function Features({
       icon: Globe2,
       summary: "用 RustNet 关联网络连接和更新任务",
       note: "结合进程归属、连接目标、下载记录和版本变化，还原软件从检查更新到安装的各个阶段。",
-    },
-    {
-      title: "下载物扫描",
-      icon: FileScan,
-      summary: "包摘要、签名校验与 YARA 规则检测",
-      note: "检查下载文件与压缩包成员，记录规则命中、覆盖范围和未扫描原因，并追溯到来源会话。",
     },
     {
       title: "运行行为追踪",
@@ -541,7 +544,19 @@ function Features({
   );
 }
 
-export function Overview({ apps, data, error, days, setDays, scope, setScope, open, configure, add }: Props) {
+export function Overview({
+  apps,
+  data,
+  error,
+  days,
+  setDays,
+  scope,
+  setScope,
+  open,
+  configure,
+  add,
+  scan,
+}: Props) {
   const [kind, choose] = useState("supply");
   const current = apps.find((a) => a.id === scope);
   const stats = useMemo(
@@ -661,7 +676,12 @@ export function Overview({ apps, data, error, days, setDays, scope, setScope, op
             </div>
           </>
         )}
-        <Features open={() => open(current?.id)} configure={() => configure(current?.id)} show={show} />
+        <Features
+          open={() => open(current?.id)}
+          configure={() => configure(current?.id)}
+          show={show}
+          scan={scan}
+        />
       </div>
     </main>
   );

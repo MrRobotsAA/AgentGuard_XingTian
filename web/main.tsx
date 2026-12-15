@@ -22,12 +22,14 @@ import {
   PauseCircle,
   WifiOff,
   LayoutDashboard,
+  FileScan,
 } from "lucide-react";
 import { AppIcon, Notice, Popup, tail, time, date, useResource, type App, type Meta } from "./common";
 import { Reader } from "./reader";
 import { Settings, Editor } from "./settings";
 import "./style.css";
 import { Overview, type Snapshot } from "./overview";
+import { Scanner } from "./scanner";
 
 function groupDay(s: string) {
   const today = new Date(),
@@ -42,7 +44,18 @@ function groupDay(s: string) {
 
 function Shell() {
   const [tick, bump] = useState(0);
-  const [page, setPage] = useState<"overview" | "sessions" | "settings">("overview");
+  const [page, setPage] = useState<"overview" | "sessions" | "settings" | "scan">(
+    location.hash === "#scan" ? "scan" : "overview",
+  );
+  useEffect(() => {
+    const change = () => setPage(location.hash === "#scan" ? "scan" : "overview");
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
+  useEffect(() => {
+    if (page === "scan" || location.hash === "#scan")
+      history.replaceState(null, "", location.pathname + location.search + (page === "scan" ? "#scan" : ""));
+  }, [page]);
   const home = page === "overview",
     settings = page === "settings";
   const [target, setTarget] = useState<{ id: string; entry: number }>();
@@ -159,13 +172,17 @@ function Shell() {
             <MessagesSquare />
             会话浏览
           </button>
+          <button className={page === "scan" ? "current" : ""} onClick={() => setPage("scan")}>
+            <FileScan />
+            下载物扫描
+          </button>
           <button className={settings ? "current" : ""} onClick={() => go(true)}>
             <SlidersHorizontal />
             应用配置
           </button>
         </nav>
         <div className="topRight">
-          {settings ? (
+          {settings || page === "scan" ? (
             <span className="local">
               <i />
               本地服务
@@ -194,6 +211,8 @@ function Shell() {
       </header>
       {apps.error || !app ? (
         <Notice error={apps.error} busy={apps.busy} />
+      ) : page === "scan" ? (
+        <Scanner tick={tick} />
       ) : home ? (
         <Overview
           apps={apps.data!}
@@ -204,6 +223,7 @@ function Shell() {
           scope={scope}
           setScope={setScope}
           add={() => edit(null)}
+          scan={() => setPage("scan")}
           configure={(id) => {
             if (id) pick(id);
             go(true);

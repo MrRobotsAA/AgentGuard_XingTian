@@ -81,6 +81,7 @@ lucide-react/dist/esm/icons/chevron-left.js:
 lucide-react/dist/esm/icons/chevron-right.js:
 lucide-react/dist/esm/icons/chevron-up.js:
 lucide-react/dist/esm/icons/circle-alert.js:
+lucide-react/dist/esm/icons/circle-check.js:
 lucide-react/dist/esm/icons/circle-pause.js:
 lucide-react/dist/esm/icons/clock-3.js:
 lucide-react/dist/esm/icons/cloud-upload.js:
@@ -94,8 +95,10 @@ lucide-react/dist/esm/icons/file-down.js:
 lucide-react/dist/esm/icons/file-scan.js:
 lucide-react/dist/esm/icons/file-search.js:
 lucide-react/dist/esm/icons/file-text.js:
+lucide-react/dist/esm/icons/fingerprint.js:
 lucide-react/dist/esm/icons/folder-closed.js:
 lucide-react/dist/esm/icons/folder-cog.js:
+lucide-react/dist/esm/icons/folder-open.js:
 lucide-react/dist/esm/icons/folder-search.js:
 lucide-react/dist/esm/icons/funnel.js:
 lucide-react/dist/esm/icons/git-branch.js:
@@ -124,11 +127,13 @@ lucide-react/dist/esm/icons/search.js:
 lucide-react/dist/esm/icons/settings-2.js:
 lucide-react/dist/esm/icons/shield-ban.js:
 lucide-react/dist/esm/icons/shield-check.js:
+lucide-react/dist/esm/icons/shield-question-mark.js:
 lucide-react/dist/esm/icons/sliders-horizontal.js:
 lucide-react/dist/esm/icons/terminal.js:
 lucide-react/dist/esm/icons/text-search.js:
 lucide-react/dist/esm/icons/trash-2.js:
 lucide-react/dist/esm/icons/triangle-alert.js:
+lucide-react/dist/esm/icons/upload.js:
 lucide-react/dist/esm/icons/user-round.js:
 lucide-react/dist/esm/icons/wifi-off.js:
 lucide-react/dist/esm/icons/workflow.js:
