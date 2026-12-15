@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState, memo, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, memo, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import gfm from "remark-gfm";
 import {
   ArrowDownToLine,
+  ArrowDown,
   ArrowUp,
   Box,
   ChevronDown,
@@ -300,14 +301,23 @@ export function Reader({
   app,
   meta,
   tick,
+  live,
   initial,
 }: {
   app: App;
   meta: Meta;
   tick: number;
+  live: boolean;
   initial: string;
 }) {
-  const { data: doc, busy, error } = useResource<Detail>("session", { app: app.id, id: meta.id }, tick);
+  const {
+    data: doc,
+    busy,
+    error,
+  } = useResource<Detail>("session", { app: app.id, id: meta.id }, tick, {
+    revision: meta.updated + ":" + meta.size,
+    retry: live,
+  });
   const [view, mode] = useState("chat"),
     [tag, filter] = useState("");
   const [expanded, expand] = useState(false),
@@ -340,6 +350,47 @@ export function Reader({
   );
   const groups = useMemo(() => grouped(visible, view === "chat" && !q && !tag), [visible, view, q, tag]);
   const directory = tag || view === "change" || q ? visible : questions;
+  const follow = useRef(false);
+  const [away, setAway] = useState(false);
+  const [unread, setUnread] = useState(false);
+  const previous = useRef<{ doc?: Detail; rows: Entry[] }>({ rows: [] });
+
+  function measure() {
+    const panel = scroll.current;
+    if (!panel) return;
+    follow.current = panel.scrollHeight - panel.clientHeight - panel.scrollTop < 48;
+    setAway(!follow.current);
+    if (follow.current) setUnread(false);
+  }
+  function latest() {
+    const panel = scroll.current;
+    if (panel) panel.scrollTop = panel.scrollHeight;
+    measure();
+  }
+  useLayoutEffect(() => {
+    const last = previous.current;
+    previous.current = { doc, rows: visible };
+    if (doc && last.doc && last.doc !== doc && live && visible.length) {
+      const changed =
+        visible.length !== last.rows.length ||
+        visible.some((row, i) => {
+          const old = last.rows[i];
+          return row.body !== old.body || row.result !== old.result || row.status !== old.status;
+        });
+      if (changed) {
+        if (follow.current && !q) latest();
+        else setUnread(true);
+      }
+    }
+    measure();
+  }, [visible, doc, live, q]);
+  useLayoutEffect(() => {
+    const panel = scroll.current!;
+    const observer = new ResizeObserver(measure);
+    observer.observe(panel);
+    observer.observe(panel.querySelector(".transcript")!);
+    return () => observer.disconnect();
+  }, []);
   function locate(i: number) {
     const id = directory[i]?.id;
     if (id === undefined) return;
@@ -363,6 +414,7 @@ export function Reader({
   }
   useEffect(() => {
     setActive(0);
+    setUnread(false);
     scroll.current?.scrollTo(0, 0);
   }, [q, view, tag]);
   useEffect(() => {
@@ -392,6 +444,7 @@ export function Reader({
   }, []);
   const scrolling = useRef(false);
   function track() {
+    measure();
     if (scrolling.current) return;
     scrolling.current = true;
     requestAnimationFrame(() => {
@@ -627,56 +680,69 @@ export function Reader({
         </div>
       )}
       <div className="workspace">
-        <div className="scroll" ref={scroll} onScroll={track}>
-          <div className="transcript">
-            {!doc ? (
-              <Notice busy={busy} error={error} />
-            ) : (
-              <>
-                {doc.warnings.map((w) => (
-                  <div key={w} className="warning">
-                    {w}
-                  </div>
-                ))}
-                {tag && (
-                  <div className="inlineInfo">
-                    <Box size={15} />
-                    工具记录 · {visible.length} 条活动，实际传输结果以返回内容为准
-                    <button onClick={() => filter("")}>清除筛选</button>
-                  </div>
-                )}
-                {!visible.length ? (
-                  <Notice>
-                    <FileText size={30} />
-                    {all.length ? "此视图没有匹配的内容" : "未发现可显示的消息"}
-                    <button className="secondary" onClick={clear}>
-                      返回对话
-                    </button>
-                  </Notice>
-                ) : (
-                  groups.map((r) =>
-                    Array.isArray(r) ? (
-                      <Process rows={r} app={app} expanded={expanded} key={"p" + r[0].id} />
-                    ) : (
-                      <RecordLine
-                        key={r.id}
-                        e={r}
-                        app={app}
-                        q={q}
-                        expand={expanded || !!tag || view === "change"}
-                      />
-                    ),
-                  )
-                )}
-              </>
-            )}
+        <div className="feed">
+          <div className="scroll" ref={scroll} onScroll={track}>
+            <div className="transcript">
+              {!doc ? (
+                <Notice busy={busy} error={error} />
+              ) : (
+                <>
+                  {error && (
+                    <div className="warning" role="status">
+                      {error}，当前显示上次读取的内容。{live && "正在重试。"}
+                    </div>
+                  )}
+                  {doc.warnings.map((w) => (
+                    <div key={w} className="warning">
+                      {w}
+                    </div>
+                  ))}
+                  {tag && (
+                    <div className="inlineInfo">
+                      <Box size={15} />
+                      工具记录 · {visible.length} 条活动，实际传输结果以返回内容为准
+                      <button onClick={() => filter("")}>清除筛选</button>
+                    </div>
+                  )}
+                  {!visible.length ? (
+                    <Notice>
+                      <FileText size={30} />
+                      {all.length ? "此视图没有匹配的内容" : "未发现可显示的消息"}
+                      <button className="secondary" onClick={clear}>
+                        返回对话
+                      </button>
+                    </Notice>
+                  ) : (
+                    groups.map((r) =>
+                      Array.isArray(r) ? (
+                        <Process rows={r} app={app} expanded={expanded} key={"p" + r[0].id} />
+                      ) : (
+                        <RecordLine
+                          key={r.id}
+                          e={r}
+                          app={app}
+                          q={q}
+                          expand={expanded || !!tag || view === "change"}
+                        />
+                      ),
+                    )
+                  )}
+                </>
+              )}
+            </div>
           </div>
+          {top && (
+            <button className="backTop" aria-label="回到顶部" onClick={() => scroll.current?.scrollTo(0, 0)}>
+              <ArrowUp size={17} />
+            </button>
+          )}
+          {away && (
+            <button className={"jumpLatest" + (unread ? " unread" : "")} onClick={latest}>
+              <ArrowDown size={15} />
+              {unread ? "有新内容" : "跳至最新"}
+            </button>
+          )}
         </div>
-        {top && (
-          <button className="backTop" aria-label="回到顶部" onClick={() => scroll.current?.scrollTo(0, 0)}>
-            <ArrowUp size={17} />
-          </button>
-        )}
         {outline && (
           <>
             <div className="outlineScrim scrim" onClick={() => toggle(false)} />

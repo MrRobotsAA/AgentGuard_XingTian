@@ -18,6 +18,9 @@ import {
   FileSearch,
   MessageSquareText,
   LibraryBig,
+  Radio,
+  PauseCircle,
+  WifiOff,
 } from "lucide-react";
 import { AppIcon, Notice, Popup, tail, time, date, useResource, type App, type Meta } from "./common";
 import { Reader } from "./reader";
@@ -46,18 +49,40 @@ function Shell() {
   const [editing, edit] = useState<App | null | undefined>(undefined);
   const [navOpen, toggleNav] = useState(() => window.innerWidth > 850);
   const [refreshed, notify] = useState(false);
+  const [live, setLive] = useState(() => localStorage.getItem("agentguard.live") !== "off");
+  const [newId, announce] = useState("");
+  const lastList = useRef<{ app: string; ids: Set<string> } | null>(null);
   const apps = useResource<App[]>("apps", {}, tick);
   const app = apps.data?.find((a) => a.id === active) || apps.data?.[0];
   const list = useResource<{ items: Meta[]; warnings: string[] }>(
     app && !settings ? "list" : "",
     { app: app?.id || "", q },
     tick,
+    { interval: live ? (q ? 4000 : 1500) : 0 },
   );
   const rows = useMemo(
     () => (reverse ? [...(list.data?.items || [])].reverse() : list.data?.items || []),
     [list.data, reverse],
   );
   const meta = rows.find((s) => s.id === selected) || rows[0];
+  const incoming = newId && rows.find((s) => s.id === newId && s.id !== meta?.id);
+  useEffect(() => {
+    if (!app || settings || q) {
+      lastList.current = null;
+      announce("");
+      return;
+    }
+    if (!list.data) return;
+    // Keep the first opened conversation pinned even when the list reorders.
+    if (meta && selected !== meta.id) select(meta.id);
+    const previous = lastList.current;
+    const added = previous?.app === app.id && list.data.items.find((s) => !previous.ids.has(s.id));
+    if (added) announce(added.id);
+    lastList.current = { app: app.id, ids: new Set(list.data.items.map((s) => s.id)) };
+  }, [app, list.data, settings, q, meta, selected]);
+  useEffect(() => {
+    if (newId === meta?.id) announce("");
+  }, [newId, meta?.id]);
   const searchRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -120,10 +145,26 @@ function Shell() {
           </button>
         </nav>
         <div className="topRight">
-          <span className="local">
-            <i />
-            {apps.error ? "连接异常" : "本地服务"}
-          </span>
+          {settings ? (
+            <span className="local">
+              <i />
+              本地服务
+            </span>
+          ) : (
+            <button
+              className={"liveSwitch " + (!live ? "paused" : list.error || apps.error ? "offline" : "")}
+              aria-label="实时更新"
+              aria-pressed={live}
+              title={list.error || apps.error || (live ? "按本地日志自动更新，点击暂停" : "点击恢复实时更新")}
+              onClick={() => {
+                localStorage.setItem("agentguard.live", live ? "off" : "on");
+                setLive(!live);
+              }}
+            >
+              {!live ? <PauseCircle /> : list.error || apps.error ? <WifiOff /> : <Radio />}
+              <span>{!live ? "已暂停" : apps.error ? "连接异常" : list.error ? "重试中" : "实时更新"}</span>
+            </button>
+          )}
           <b />
           <button title="重新读取本机数据" className="refresh" onClick={refresh}>
             <RefreshCw size={16} className={busy ? "spin" : ""} />
@@ -249,7 +290,7 @@ function Shell() {
                     </div>
                   ))}
                   <div className="sessions" ref={scrollRef}>
-                    {list.error || !rows.length ? (
+                    {!rows.length ? (
                       <Notice busy={list.busy} error={list.error}>
                         {q ? "没有匹配的会话" : "暂无会话"}
                       </Notice>
@@ -291,6 +332,22 @@ function Shell() {
             </aside>
           )}
           <main>
+            {incoming && !settings && (
+              <div className="newSession" role="status">
+                <button
+                  onClick={() => {
+                    select(incoming.id);
+                    announce("");
+                  }}
+                >
+                  <MessagesSquare size={15} />
+                  新会话<span>{incoming.title}</span>查看
+                </button>
+                <button aria-label="忽略新会话提示" onClick={() => announce("")}>
+                  <X size={15} />
+                </button>
+              </div>
+            )}
             <button
               className="navToggle iconBtn"
               aria-label="切换侧栏"
@@ -316,6 +373,7 @@ function Shell() {
                 app={app}
                 meta={meta}
                 tick={tick}
+                live={live}
                 initial={meta.bodyMatch ? q : ""}
               />
             ) : (

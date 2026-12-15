@@ -127,7 +127,7 @@ def seed(root):
             say("assistant", "这是一个模拟会话。\n\n" + "可检查安装脚本。\n\n" * 12)
         p = folder / (sid + ".jsonl")
         p.write_text(
-            "\n".join(json.dumps(v, ensure_ascii=False) for v in items), encoding="utf8"
+            "".join(json.dumps(v, ensure_ascii=False) + "\n" for v in items), encoding="utf8"
         )
         when = (t - timedelta(hours=n * 4)).timestamp()
         os.utime(p, (when, when))
@@ -169,6 +169,72 @@ def check_activity_filter(page):
             expect(page.locator(".inlineInfo")).to_contain_text(f"{count} 条活动")
             if label != "全部供应链" and count:
                 expect(page.locator(".record .tag")).to_have_text([label] * count)
+
+
+def check_live(page, root, out):
+    log = root / "sessions" / "t0.jsonl"
+    live = page.get_by_role("button", name="实时更新")
+    panel = page.locator(".scroll")
+
+    def append(**item):
+        with log.open("a", encoding="utf8") as stream:
+            stream.write(json.dumps(item) + "\n")
+
+    expect(live).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(".question")).to_have_count(4)
+    page.set_viewport_size(dict(width=719, height=1261))
+    append(role="user", content="请继续运行测试")
+    expect(page.locator(".question")).to_have_count(5)
+    expect(page.locator(".jumpLatest")).to_have_text("有新内容")
+    assert panel.evaluate("el => el.scrollTop") == 0
+    if out:
+        page.screenshot(path=str(out / "live.png"))
+    page.locator(".jumpLatest").click()
+    append(role="assistant", content="实时回复\n\n" + "本地模拟数据\n\n" * 25)
+    expect(page.locator(".answer").last).to_contain_text("实时回复")
+    assert panel.evaluate("el => el.scrollHeight - el.clientHeight - el.scrollTop") < 3
+
+    live.click()
+    expect(live).to_have_attribute("aria-pressed", "false")
+    append(role="assistant", content="暂停后补读")
+    # Wait longer than a poll period and check that the view is frozen.
+    page.wait_for_timeout(1900)
+    expect(page.locator(".answer").last).not_to_contain_text("暂停后补读")
+    live.click()
+    expect(page.locator(".answer").last).to_contain_text("暂停后补读")
+
+    page.locator(".filter .trigger").click()
+    page.locator(".filter .menu button").filter(has_text="内容下载").click()
+    append(
+        role="tool_call",
+        name="shell",
+        id="stream",
+        arguments={"cmd": "curl https://example.org/live"},
+    )
+    expect(page.locator(".record")).to_have_count(3)
+    expect(page.locator(".record .status").last).to_have_text("结果未知")
+    append(
+        role="tool_result", tool_call_id="stream", content="exit code 0\nfinished-live"
+    )
+    expect(page.locator(".record .status").last).to_have_text("成功")
+    expect(page.locator(".record")).to_have_count(3)
+    expect(page.locator(".filter .trigger")).to_have_text("内容下载")
+    page.get_by_text("清除筛选", exact=True).click()
+
+    with log.open("a", encoding="utf8") as stream:
+        stream.write('{"role":"assistant","content":"partial')
+    expect(page.locator(".warning").first).to_be_visible()
+    with log.open("a", encoding="utf8") as stream:
+        stream.write('-completed"}\n')
+    expect(page.locator(".answer").last).to_contain_text("partial-completed")
+    expect(page.locator(".warning")).to_have_count(0)
+    new_log = root / "sessions" / "new.jsonl"
+    new_log.write_text('{"role":"user","content":"another session"}\n', encoding="utf8")
+    expect(page.locator(".newSession")).to_be_visible()
+    expect(page.locator(".question")).to_have_count(5)
+    page.locator(".newSession button").first.click()
+    expect(page.locator(".question")).to_have_count(1)
+    expect(page.locator(".question")).to_contain_text("another session")
 
 
 def run(root, out):
@@ -264,6 +330,7 @@ def run(root, out):
         page.locator(".chooser .trigger").click()
         page.locator(".chooser .appOption").first.click()
         expect(page.locator(".chooser .trigger")).to_contain_text("Codex")
+        check_live(page, root, out)
         assert not errors, errors
         browser.close()
         server.shutdown()

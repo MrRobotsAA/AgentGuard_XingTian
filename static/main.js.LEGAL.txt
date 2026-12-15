@@ -61,6 +61,7 @@ lucide-react/dist/esm/Icon.js:
 lucide-react/dist/esm/createLucideIcon.js:
 lucide-react/dist/esm/icons/arrow-down-to-line.js:
 lucide-react/dist/esm/icons/arrow-down-wide-narrow.js:
+lucide-react/dist/esm/icons/arrow-down.js:
 lucide-react/dist/esm/icons/arrow-up-wide-narrow.js:
 lucide-react/dist/esm/icons/arrow-up.js:
 lucide-react/dist/esm/icons/asterisk.js:
@@ -71,6 +72,7 @@ lucide-react/dist/esm/icons/chevron-down.js:
 lucide-react/dist/esm/icons/chevron-right.js:
 lucide-react/dist/esm/icons/chevron-up.js:
 lucide-react/dist/esm/icons/circle-alert.js:
+lucide-react/dist/esm/icons/circle-pause.js:
 lucide-react/dist/esm/icons/clock-3.js:
 lucide-react/dist/esm/icons/cloud-upload.js:
 lucide-react/dist/esm/icons/copy.js:
@@ -100,6 +102,7 @@ lucide-react/dist/esm/icons/panel-left.js:
 lucide-react/dist/esm/icons/panel-right.js:
 lucide-react/dist/esm/icons/pencil.js:
 lucide-react/dist/esm/icons/plus.js:
+lucide-react/dist/esm/icons/radio.js:
 lucide-react/dist/esm/icons/refresh-cw.js:
 lucide-react/dist/esm/icons/scan-search.js:
 lucide-react/dist/esm/icons/search.js:
@@ -110,6 +113,7 @@ lucide-react/dist/esm/icons/terminal.js:
 lucide-react/dist/esm/icons/text-search.js:
 lucide-react/dist/esm/icons/trash-2.js:
 lucide-react/dist/esm/icons/user-round.js:
+lucide-react/dist/esm/icons/wifi-off.js:
 lucide-react/dist/esm/icons/x.js:
 lucide-react/dist/esm/lucide-react.js:
   /**

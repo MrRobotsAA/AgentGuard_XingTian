@@ -1862,3 +1862,97 @@ h2 {
   border: 1px solid #d6dee4;
   outline-color: #72bcaf;
 }
+.liveSwitch {
+  color: var(--accent);
+  background: #e9f7f2;
+  border: 1px solid #cfece4;
+  border-radius: 20px;
+  padding: 6px 11px;
+  font-weight: 500;
+  font-size: 12px;
+}
+.liveSwitch:hover {
+  border-color: #7abfae;
+}
+.liveSwitch svg {
+  width: 16px;
+  height: 16px;
+}
+.liveSwitch.paused {
+  color: #607081;
+  background: #f4f6f8;
+  border-color: #dfe4e9;
+}
+.liveSwitch.offline {
+  background: #fff6e8;
+  color: #9d5d16;
+  border-color: #f4dab3;
+}
+.feed {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+.jumpLatest,
+.newSession {
+  background: white;
+  border-radius: 20px;
+  box-shadow: 0 3px 14px #253b5217;
+  border: 1px solid #d5dfe5;
+  color: #556676;
+  position: absolute;
+  font-size: 12px;
+}
+.jumpLatest {
+  right: 24px;
+  bottom: 19px;
+  padding: 8px 13px;
+}
+.jumpLatest.unread,
+.newSession {
+  color: white;
+  border-color: #007e6e;
+  background: #007e6e;
+}
+.jumpLatest:hover,
+.newSession:hover {
+  box-shadow: 0 4px 14px #00695638;
+}
+.newSession {
+  display: flex;
+  align-items: center;
+  bottom: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 94%;
+  padding: 0 4px 0 14px;
+  z-index: 10;
+}
+.newSession button:first-child {
+  min-width: 0;
+  height: 38px;
+}
+.newSession button:last-child {
+  width: 30px;
+  flex: none;
+}
+.newSession span {
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #d2f6ed;
+}
+@media (max-width: 680px) {
+  .topRight {
+    gap: 6px;
+  }
+  .liveSwitch {
+    padding: 6px;
+  }
+  .liveSwitch span {
+    display: none;
+  }
+}

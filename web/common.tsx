@@ -18,6 +18,7 @@ export type Meta = {
   sessionId: string;
   cwd: string;
   updated: string;
+  size: number;
   started: string;
   model: string;
   provider: string;
@@ -85,26 +86,84 @@ export async function api<T>(
   if (!response.ok) throw new Error(data.error || "读取失败");
   return data;
 }
-export function useResource<T>(endpoint: string, params: Record<string, string>, tick = 0) {
+export function useResource<T>(
+  endpoint: string,
+  params: Record<string, string>,
+  tick = 0,
+  { interval = 0, revision = "", retry = false } = {},
+) {
   const serialized = JSON.stringify(params),
     key = endpoint + serialized;
   const [state, set] = useState<{ data?: T; error?: string; key: string; busy: boolean }>({
     key: "",
     busy: true,
   });
+  const refresh = useRef<(() => void) | null>(null);
+  const lastRequest = useRef("");
   useEffect(() => {
     if (!endpoint) return;
     const c = new AbortController();
-    set((old) => ({ key, busy: true, data: old.key === key ? old.data : undefined }));
-    api<T>(endpoint, JSON.parse(serialized), c.signal)
-      .then((data) => {
-        if (!c.signal.aborted) set({ key, data, busy: false });
-      })
-      .catch((e) => {
-        if (!c.signal.aborted) set({ key, error: errorText(e), busy: false });
-      });
-    return () => c.abort();
-  }, [key, tick]);
+    let timer = 0,
+      running = false,
+      pending = false;
+    // Coalesce revisions during a slow read. Repeatedly aborting it would starve active logs.
+    async function load() {
+      if (running) {
+        pending = true;
+        return;
+      }
+      window.clearTimeout(timer);
+      running = true;
+      let delay = interval;
+      try {
+        const data = await api<T>(endpoint, JSON.parse(serialized), c.signal);
+        if (c.signal.aborted) return;
+        set((old) => {
+          if (
+            interval &&
+            old.key === key &&
+            !old.error &&
+            !old.busy &&
+            JSON.stringify(old.data) === JSON.stringify(data)
+          )
+            return old;
+          return { key, data, busy: false };
+        });
+      } catch (e) {
+        if (c.signal.aborted) return;
+        if (retry || interval) delay = 4000;
+        set((old) => ({
+          key,
+          data: old.key === key ? old.data : undefined,
+          error: errorText(e),
+          busy: false,
+        }));
+      } finally {
+        running = false;
+        if (!c.signal.aborted && (pending || delay)) {
+          timer = window.setTimeout(load, pending ? 0 : delay);
+          pending = false;
+        }
+      }
+    }
+    refresh.current = load;
+    const resume = () => {
+      if (!document.hidden && !running) void load();
+    };
+    if (interval) document.addEventListener("visibilitychange", resume);
+    return () => {
+      c.abort();
+      refresh.current = null;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [key, interval, retry]);
+  useEffect(() => {
+    const request = JSON.stringify([key, tick, revision]);
+    const pausing = !interval && !retry && lastRequest.current === request;
+    lastRequest.current = request;
+    if (endpoint && !(pausing && state.key === key && state.data)) refresh.current?.();
+  }, [key, tick, revision, interval, retry]);
   return state.key === key ? state : { data: undefined, error: undefined, busy: !!endpoint };
 }
 
