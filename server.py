@@ -9,6 +9,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlsplit
 import webbrowser
 from guard.library import Library, inspect_app, config_text
+from guard.overview import overview
 
 ROOT = Path(__file__).resolve().parent
 ASSETS = {
@@ -89,6 +90,8 @@ class Handler(BaseHTTPRequestHandler):
             lib = self.server.library
             if self.path == "/api/apps":
                 res = lib.list()
+            elif self.path == "/api/overview":
+                res = overview(lib)
             elif self.path in ("/api/save", "/api/remove"):
                 res = lib.save(obj, self.path == "/api/remove")
             else:

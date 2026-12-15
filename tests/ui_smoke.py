@@ -27,7 +27,19 @@ def seed(root):
         "sessions": str(folder),
         "builtin": True,
     }
-    (root / "apps.json").write_text(json.dumps([a]), encoding="utf-8")
+    apps = [a]
+    for key, name in (("claude", "Claude Code"), ("pi", "Pi")):
+        apps.append(
+            dict(
+                id=key,
+                name=name,
+                format=key,
+                root=str(root / key),
+                sessions=str(root / key / "sessions"),
+                builtin=True,
+            )
+        )
+    (root / "apps.json").write_text(json.dumps(apps), encoding="utf-8")
     titles = [
         "检查依赖更新与供应链风险",
         "优化用户登录页面交互",
@@ -127,7 +139,8 @@ def seed(root):
             say("assistant", "这是一个模拟会话。\n\n" + "可检查安装脚本。\n\n" * 12)
         p = folder / (sid + ".jsonl")
         p.write_text(
-            "".join(json.dumps(v, ensure_ascii=False) + "\n" for v in items), encoding="utf8"
+            "".join(json.dumps(v, ensure_ascii=False) + "\n" for v in items),
+            encoding="utf8",
         )
         when = (t - timedelta(hours=n * 4)).timestamp()
         os.utime(p, (when, when))
@@ -257,6 +270,8 @@ def run(root, out):
             if out:
                 page.screenshot(path=str(out / (name + ".png")))
 
+        expect(page.locator(".statsGrid")).to_be_visible()
+        page.locator("nav").get_by_text("会话浏览", exact=True).click()
         expect(page.locator(".question")).to_have_count(4)
         snap("desktop")
         page.locator(".toc button").nth(2).click()

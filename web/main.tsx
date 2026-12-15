@@ -21,11 +21,13 @@ import {
   Radio,
   PauseCircle,
   WifiOff,
+  LayoutDashboard,
 } from "lucide-react";
 import { AppIcon, Notice, Popup, tail, time, date, useResource, type App, type Meta } from "./common";
 import { Reader } from "./reader";
 import { Settings, Editor } from "./settings";
 import "./style.css";
+import { Overview, type Snapshot } from "./overview";
 
 function groupDay(s: string) {
   const today = new Date(),
@@ -39,8 +41,13 @@ function groupDay(s: string) {
 }
 
 function Shell() {
-  const [tick, bump] = useState(0),
-    [settings, setSettings] = useState(false);
+  const [tick, bump] = useState(0);
+  const [page, setPage] = useState<"overview" | "sessions" | "settings">("overview");
+  const home = page === "overview",
+    settings = page === "settings";
+  const [target, setTarget] = useState<{ id: string; entry: number }>();
+  const [scope, setScope] = useState("");
+  const [days, setDays] = useState(7);
   const [active, choose] = useState(() => localStorage.getItem("agentguard.app") || "codex");
   const [selected, select] = useState("");
   const [query, input] = useState(""),
@@ -54,8 +61,9 @@ function Shell() {
   const lastList = useRef<{ app: string; ids: Set<string> } | null>(null);
   const apps = useResource<App[]>("apps", {}, tick);
   const app = apps.data?.find((a) => a.id === active) || apps.data?.[0];
+  const report = useResource<Snapshot>(home ? "overview" : "", {}, tick, { interval: live ? 10000 : 0 });
   const list = useResource<{ items: Meta[]; warnings: string[] }>(
-    app && !settings ? "list" : "",
+    app && page === "sessions" ? "list" : "",
     { app: app?.id || "", q },
     tick,
     { interval: live ? (q ? 4000 : 1500) : 0 },
@@ -67,7 +75,7 @@ function Shell() {
   const meta = rows.find((s) => s.id === selected) || rows[0];
   const incoming = newId && rows.find((s) => s.id === newId && s.id !== meta?.id);
   useEffect(() => {
-    if (!app || settings || q) {
+    if (!app || page !== "sessions" || q) {
       lastList.current = null;
       announce("");
       return;
@@ -79,7 +87,7 @@ function Shell() {
     const added = previous?.app === app.id && list.data.items.find((s) => !previous.ids.has(s.id));
     if (added) announce(added.id);
     lastList.current = { app: app.id, ids: new Set(list.data.items.map((s) => s.id)) };
-  }, [app, list.data, settings, q, meta, selected]);
+  }, [app, list.data, page, q, meta, selected]);
   useEffect(() => {
     if (newId === meta?.id) announce("");
   }, [newId, meta?.id]);
@@ -97,7 +105,7 @@ function Shell() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         toggleNav(true);
-        setSettings(false);
+        setPage("sessions");
         requestAnimationFrame(() => searchRef.current?.focus());
       }
     };
@@ -110,6 +118,7 @@ function Shell() {
     };
   }, []);
   function pick(id: string) {
+    setTarget(undefined);
     choose(id);
     localStorage.setItem("agentguard.app", id);
     select("");
@@ -118,7 +127,7 @@ function Shell() {
     if (window.innerWidth <= 850 && settings) toggleNav(false);
   }
   function go(config: boolean) {
-    setSettings(config);
+    setPage(config ? "settings" : "sessions");
     if (window.innerWidth <= 850) toggleNav(false);
   }
   function refresh() {
@@ -126,7 +135,8 @@ function Shell() {
     notify(true);
     setTimeout(() => notify(false), 1300);
   }
-  const busy = apps.busy || list.busy;
+  const busy = apps.busy || list.busy || report.busy;
+  const loadError = apps.error || (home ? report.error : list.error);
   return (
     <div className="shell">
       <header className="top">
@@ -135,7 +145,17 @@ function Shell() {
           AgentGuard<span>刑天</span>
         </div>
         <nav>
-          <button className={!settings ? "current" : ""} onClick={() => go(false)}>
+          <button
+            className={home ? "current" : ""}
+            onClick={() => {
+              setPage("overview");
+              document.querySelector(".overview")?.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          >
+            <LayoutDashboard />
+            安全总览
+          </button>
+          <button className={page === "sessions" ? "current" : ""} onClick={() => go(false)}>
             <MessagesSquare />
             会话浏览
           </button>
@@ -152,17 +172,17 @@ function Shell() {
             </span>
           ) : (
             <button
-              className={"liveSwitch " + (!live ? "paused" : list.error || apps.error ? "offline" : "")}
+              className={"liveSwitch " + (!live ? "paused" : loadError ? "offline" : "")}
               aria-label="实时更新"
               aria-pressed={live}
-              title={list.error || apps.error || (live ? "按本地日志自动更新，点击暂停" : "点击恢复实时更新")}
+              title={loadError || (live ? "按本地日志自动更新，点击暂停" : "点击恢复实时更新")}
               onClick={() => {
                 localStorage.setItem("agentguard.live", live ? "off" : "on");
                 setLive(!live);
               }}
             >
-              {!live ? <PauseCircle /> : list.error || apps.error ? <WifiOff /> : <Radio />}
-              <span>{!live ? "已暂停" : apps.error ? "连接异常" : list.error ? "重试中" : "实时更新"}</span>
+              {!live ? <PauseCircle /> : loadError ? <WifiOff /> : <Radio />}
+              <span>{!live ? "已暂停" : apps.error ? "连接异常" : loadError ? "重试中" : "实时更新"}</span>
             </button>
           )}
           <b />
@@ -174,6 +194,30 @@ function Shell() {
       </header>
       {apps.error || !app ? (
         <Notice error={apps.error} busy={apps.busy} />
+      ) : home ? (
+        <Overview
+          apps={apps.data!}
+          data={report.data}
+          error={report.error}
+          days={days}
+          setDays={setDays}
+          scope={scope}
+          setScope={setScope}
+          add={() => edit(null)}
+          configure={(id) => {
+            if (id) pick(id);
+            go(true);
+          }}
+          open={(appId, sessionId, entry) => {
+            if (appId) pick(appId);
+            if (sessionId) {
+              select(sessionId);
+              if (entry !== undefined) setTarget({ id: sessionId, entry });
+            }
+            go(false);
+            if (!sessionId && window.innerWidth <= 850) toggleNav(true);
+          }}
+        />
       ) : (
         <div className="layout">
           {navOpen && <div className="scrim mobile" onClick={() => toggleNav(false)} />}
@@ -304,6 +348,7 @@ function Shell() {
                             className={"session " + (s.id === meta?.id ? "selected" : "")}
                             title={s.title + "\n" + s.cwd}
                             onClick={() => {
+                              setTarget(undefined);
                               select(s.id);
                               if (window.innerWidth <= 850) toggleNav(false);
                             }}
@@ -375,6 +420,7 @@ function Shell() {
                 tick={tick}
                 live={live}
                 initial={meta.bodyMatch ? q : ""}
+                target={meta.id === target?.id ? target.entry : undefined}
               />
             ) : (
               <div className="empty">

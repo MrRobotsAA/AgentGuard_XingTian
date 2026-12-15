@@ -303,12 +303,14 @@ export function Reader({
   tick,
   live,
   initial,
+  target,
 }: {
   app: App;
   meta: Meta;
   tick: number;
   live: boolean;
   initial: string;
+  target?: number;
 }) {
   const {
     data: doc,
@@ -318,7 +320,7 @@ export function Reader({
     revision: meta.updated + ":" + meta.size,
     retry: live,
   });
-  const [view, mode] = useState("chat"),
+  const [view, mode] = useState(target === undefined ? "chat" : "all"),
     [tag, filter] = useState("");
   const [expanded, expand] = useState(false),
     [injected, inject] = useState(false);
@@ -417,6 +419,18 @@ export function Reader({
     setUnread(false);
     scroll.current?.scrollTo(0, 0);
   }, [q, view, tag]);
+  const linked = useRef(false);
+  useEffect(() => {
+    if (target === undefined || !doc || linked.current) return;
+    linked.current = true;
+    const el = document.getElementById("r" + target);
+    if (el) {
+      el.scrollIntoView({ block: "start" });
+      el.animate([{ boxShadow: "0 0 0 2px #00987a" }, { boxShadow: "0 0 0 2px transparent" }], {
+        duration: 2400,
+      });
+    }
+  }, [doc, target]);
   useEffect(() => {
     find(!!initial);
     search(initial);
@@ -722,7 +736,9 @@ export function Reader({
                           e={r}
                           app={app}
                           q={q}
-                          expand={expanded || !!tag || view === "change"}
+                          expand={
+                            expanded || !!tag || view === "change" || (view === "all" && target === r.id)
+                          }
                         />
                       ),
                     )

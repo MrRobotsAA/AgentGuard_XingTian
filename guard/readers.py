@@ -195,7 +195,7 @@ def tool_info(name, args):
     )
 
 
-def parse(path: Path, head=False):
+def parse(path: Path, head=False, *, metadata_only=False):
     warnings, entries, pending = [], [], {}
     meta = {
         "sessionId": "",
@@ -210,6 +210,8 @@ def parse(path: Path, head=False):
     first, fallback = "", []
 
     def clip(text):
+        if metadata_only:
+            return ""
         if len(text) > LIMIT:
             warnings.append("单段内容超过 16 万字符，已截断")
             text = text[:LIMIT] + "\n… [内容过长，已截断]"

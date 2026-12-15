@@ -7,6 +7,7 @@ from http.client import HTTPConnection
 
 from guard.library import Library, config_text, inspect_app
 from guard.readers import clean, parse, tool_info
+from guard.overview import overview
 from server import create_server
 
 
@@ -20,6 +21,7 @@ class Workspace(TestCase):
         self.file = self.sessions / "test.jsonl"
         self.config = self.root / "prefs" / "apps.json"
         self.lib = Library(self.config)
+        self.lib.apps = {"codex": self.lib.get("codex")}
         self.form = dict(
             id="codex",
             format="codex",
@@ -37,6 +39,68 @@ class Workspace(TestCase):
 
 
 class ReaderTests(Workspace):
+    def test_dashboard_metadata(self):
+        self.write(
+            dict(role="user", content="demo"),
+            dict(role="assistant", content="private-answer", model="Model1"),
+            dict(
+                role="tool_call",
+                id="abc",
+                name="shell",
+                arguments={"cmd": "curl https://example.org/private-path"},
+            ),
+            dict(
+                role="tool_result",
+                tool_call_id="abc",
+                content="exit code 1\nprivate-tool-result",
+            ),
+        )
+        self.lib.save({**self.form, "id": "", "name": "Other"})
+        report = overview(self.lib)
+        self.assertEqual(len(report["sessions"]), 1)
+        s = report["sessions"][0]
+        self.assertEqual(len(s["owners"]), 2)
+        self.assertEqual(len(s["tools"]), 1)
+        self.assertEqual(s["model"], "Model1")
+        self.assertEqual(s["tools"][0]["tags"], ["download"])
+        self.assertEqual(s["tools"][0]["status"], "error")
+        self.assertNotIn("private-", json.dumps(report))
+        ref = s["owners"][0]
+        entry = self.lib.session(self.app, ref["id"])["entries"][s["tools"][0]["id"]]
+        self.assertIn("private-path", entry["body"])
+        with self.file.open("a", encoding="utf8") as f:
+            f.write(
+                json.dumps(
+                    dict(
+                        role="tool_call",
+                        id="next",
+                        name="Write",
+                        arguments={"path": "demo.txt"},
+                    )
+                )
+                + "\n"
+            )
+        updated = overview(self.lib)["sessions"][0]
+        self.assertTrue(updated["tools"][-1]["change"])
+        self.assertEqual(len(updated["tools"]), 2)
+
+    def test_dashboard_history_and_coverage(self):
+        self.write(
+            dict(role="user", content="expired", timestamp="2000-01-01T08:00:00Z")
+        )
+        self.assertFalse(overview(self.lib)["sessions"])
+        self.write(
+            dict(type="session_meta", payload={"thread_source": "guardian_review"}),
+            dict(role="user", content="internal"),
+        )
+        self.assertFalse(overview(self.lib)["sessions"])
+        self.file.write_text(
+            '{"role":"user","content":"demo"}\n{"unfinished"', encoding="utf8"
+        )
+        self.assertTrue(overview(self.lib)["sources"][0]["partial"])
+        self.file.unlink()
+        self.assertFalse(overview(self.lib)["sessions"])
+
     def test_codex(self):
         def item(kind, **data):
             return dict(type="response_item", payload=dict(type=kind, **data))
@@ -305,6 +369,8 @@ class ReaderTests(Workspace):
                 token = {"X-Local-Token": server.nonce}
                 self.assertEqual(request(), 403)
                 self.assertEqual(request(headers=token), 200)
+                self.assertEqual(request("/api/overview", token), 200)
+                self.assertEqual(request("/api/overview"), 403)
                 self.assertEqual(request(headers={**token, "Host": "example.com"}), 403)
                 self.assertEqual(
                     request(headers={**token, "Origin": "https://example.org"}), 403
