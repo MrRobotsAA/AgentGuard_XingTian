@@ -1,0 +1,237 @@
+"""Headless Edge acceptance checks with a disposable synthetic workspace."""
+
+import json
+import os
+from datetime import datetime, timedelta
+from pathlib import Path
+import tempfile
+from threading import Thread
+from playwright.sync_api import sync_playwright, expect
+from server import create_server
+
+
+def seed(root):
+    t = datetime.now().replace(microsecond=0)
+    folder = root / "sessions"
+    folder.mkdir()
+    secret = "hidden-fixture-value"
+    (root / "config.toml").write_text(
+        f'model = "gpt-5.4"\nmodel_provider="OpenAI"\napi_key="{secret}"\n',
+        encoding="utf-8",
+    )
+    a = {
+        "id": "codex",
+        "name": "Codex",
+        "format": "codex",
+        "root": str(root),
+        "sessions": str(folder),
+        "builtin": True,
+    }
+    (root / "apps.json").write_text(json.dumps([a]), encoding="utf-8")
+    titles = [
+        "检查依赖更新与供应链风险",
+        "优化用户登录页面交互",
+        "修复 WebSocket 连接异常",
+        "构建自动化测试流水线",
+        "整理项目 API 接口文档",
+        "分析服务端性能瓶颈",
+        "重构用户权限管理模块",
+        "审查代码中的配置项",
+    ]
+    index = []
+    for n, title in enumerate(titles):
+        sid = f"t{n}"
+        index.append(dict(id=sid, thread_name=title))
+        items = []
+
+        def add(kind, **payload):
+            items.append(
+                dict(
+                    type=kind,
+                    payload=payload,
+                    timestamp=(t + timedelta(seconds=len(items) * 30)).isoformat(),
+                )
+            )
+
+        def say(role, text):
+            add(
+                "response_item",
+                type="message",
+                role=role,
+                content=[{"type": "text", "text": text}],
+            )
+
+        def tool(name, cmd, result):
+            uid = str(len(items))
+            add(
+                "response_item",
+                type="function_call",
+                name=name,
+                call_id=uid,
+                arguments=json.dumps(dict(cmd=cmd)),
+            )
+            add(
+                "response_item", type="function_call_output", call_id=uid, output=result
+            )
+
+        add(
+            "session_meta",
+            id=sid,
+            cwd="D:/repos/" + ["agent-guard", "web-console", "api-server"][n % 3],
+            model_provider="OpenAI",
+        )
+        add("turn_context", model="gpt-5.4")
+        say("user", "<environment_context>测试上下文</environment_context>")
+        if n:
+            say("user", title)
+            say("assistant", "已完成。")
+        else:
+            say(
+                "user",
+                "帮我检查一下项目中的依赖更新情况，重点关注最近引入的第三方包，看看有没有潜在的供应链风险。",
+            )
+            tool("shell", "npm outdated", "exit code 0\nsynthetic-output")
+            tool("shell", "npm install --dry-run", "exit code 0")
+            tool("shell", "curl https://example.org/test", "exit code 0")
+            tool("shell", "git fetch origin", "exit code 0")
+            say(
+                "assistant",
+                "我检查了项目的依赖清单和锁文件。本次共涉及 **3 个依赖更新**，其中有 1 个需要重点关注。\n\n### 依赖变更概览\n\n|依赖包|当前版本|目标版本|变更类型|\n|---|---|---|---|\n|"
+                + chr(96)
+                + "react"
+                + chr(96)
+                + "|18.2.0|18.3.1|次版本更新|\n|"
+                + chr(96)
+                + "zod"
+                + chr(96)
+                + "|3.22.4|3.23.8|次版本更新|\n|"
+                + chr(96)
+                + "axios"
+                + chr(96)
+                + "|1.6.5|1.7.2|次版本更新|\n\n建议先在隔离环境中检查安装脚本，再合并锁文件变更。",
+            )
+            say("user", "检查一下这些包的下载来源")
+            tool(
+                "shell", "wget https://example.org/pkg", "exit code 0\nsecret=" + secret
+            )
+            tool("shell", "tar -xf pkg.tgz", "exit code 0")
+            say("assistant", "以下为检查结果。\n\n" + "- 来源正常\n" * 12)
+            say("user", "更新锁文件并生成审计报告")
+            tool(
+                "apply_patch",
+                "*** Begin Patch\n*** Update File: package-lock.json\n*** End Patch",
+                "exit code 0",
+            )
+            say("assistant", "已经生成文件。")
+            say("user", "还有其他需要注意的地方吗？")
+            say("assistant", "这是一个模拟会话。\n\n" + "可检查安装脚本。\n\n" * 12)
+        p = folder / (sid + ".jsonl")
+        p.write_text(
+            "\n".join(json.dumps(v, ensure_ascii=False) for v in items), encoding="utf8"
+        )
+        when = (t - timedelta(hours=n * 4)).timestamp()
+        os.utime(p, (when, when))
+    (root / "session_index.jsonl").write_text(
+        "\n".join(map(json.dumps, index)), encoding="utf8"
+    )
+
+
+def run(root, out):
+    seed(root)
+    with create_server(0, root / "apps.json") as server, sync_playwright() as pw:
+        Thread(target=server.serve_forever, daemon=True).start()
+        browser = pw.chromium.launch(
+            channel=os.environ.get("BROWSER_CHANNEL", "msedge") or None
+        )
+        page = browser.new_page(viewport=dict(width=1440, height=930))
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.set_default_timeout(5000)
+        page.goto(f"http://127.0.0.1:{server.server_port}")
+
+        def click(text):
+            page.get_by_text(text, exact=True).first.click()
+
+        def snap(name):
+            if out:
+                page.screenshot(path=str(out / (name + ".png")))
+
+        expect(page.locator(".question")).to_have_count(4)
+        snap("desktop")
+        page.locator(".toc button").nth(2).click()
+        assert page.locator(".scroll").evaluate("(el)=>el.scrollTop") > 200
+        page.locator(".tabs button").nth(1).click()
+        expect(page.locator(".record")).to_have_count(1)
+        click("全部")
+        expect(page.locator(".record")).to_have_count(7)
+        click("显示注入上下文")
+        expect(page.locator(".context")).to_have_count(1)
+        click("导出 MD")
+        with page.expect_download() as full:
+            page.locator(".export .menu button").first.click()
+        contents = full.value.path().read_text(encoding="utf8")
+        assert "测试上下文" in contents and "hidden-fixture-value" not in contents
+        click("显示注入上下文")
+        click("对话")
+        click("导出 MD")
+        with page.expect_download() as chat:
+            page.locator(".export .menu button").last.click()
+        transcript = chat.value.path().read_text(encoding="utf8")
+        assert (
+            "供应链风险" in transcript
+            and "测试上下文" not in transcript
+            and "wget" not in transcript
+        )
+        click("展开全部过程")
+        expect(page.locator(".codeBody")).to_have_count(7)
+        click("展开全部过程")
+        page.locator(".supply button").first.click()
+        expect(page.locator(".record")).to_have_count(2)
+        snap("supply")
+        click("导出 MD")
+        with page.expect_download() as event:
+            page.locator(".export .menu button").nth(1).click()
+        s = event.value.path().read_text(encoding="utf8")
+        assert "wget" in s and "hidden-fixture-value" not in s and "git fetch" not in s
+        click("清除筛选")
+        page.get_by_label("会话内查找").click()
+        page.get_by_label("会话内关键词").fill("synthetic-output")
+        expect(page.locator("mark").first).to_be_visible()
+        page.keyboard.press("Escape")
+        page.get_by_label("搜索会话").fill("synthetic-output")
+        expect(page.locator(".session")).to_have_count(1)
+        expect(page.locator("mark").first).to_be_visible()
+        page.get_by_label("搜索会话").fill("WebSocket")
+        expect(page.locator(".session")).to_have_count(1)
+        page.get_by_label("搜索会话").fill("")
+        expect(page.locator(".session")).to_have_count(8)
+        page.set_viewport_size(dict(width=390, height=844))
+        expect(page.locator(".question")).to_have_count(4)
+        snap("mobile")
+        assert page.evaluate("document.body.scrollWidth") <= 390
+        page.set_viewport_size(dict(width=1440, height=930))
+        click("应用配置")
+        expect(page.locator(".preview pre")).to_contain_text("已隐藏")
+        assert "hidden-fixture-value" not in page.locator(".preview pre").inner_text()
+        snap("settings")
+        page.locator(".settingsHead .primary").click()
+        page.locator("form input").first.fill("Fixture")
+        page.locator("form input").nth(1).fill(str(root))
+        click("保存应用")
+        expect(page.locator(".panelHead h2")).to_have_text("Fixture")
+        click("会话浏览")
+        expect(page.locator(".session")).to_have_count(8)
+        page.locator(".chooser .trigger").click()
+        page.locator(".chooser .appOption").first.click()
+        expect(page.locator(".chooser .trigger")).to_contain_text("Codex")
+        assert not errors, errors
+        browser.close()
+        server.shutdown()
+        print("Edge smoke test passed")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(".testdata")
+        out.mkdir(exist_ok=True)
+        run(Path(tmp), out)

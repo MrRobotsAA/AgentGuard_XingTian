@@ -1,0 +1,24 @@
+{
+  "name": "agentguard-session-browser",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc --noEmit && esbuild web/main.tsx --bundle --minify --legal-comments=linked --outdir=static --target=es2022 --jsx=automatic",
+    "dev": "esbuild web/main.tsx --bundle --outdir=static --target=es2022 --jsx=automatic --watch",
+    "start": "python server.py"
+  },
+  "dependencies": {
+    "lucide-react": "0.552.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "esbuild": "^0.27.0",
+    "prettier": "^3.6.2",
+    "typescript": "~5.9.3"
+  }
+}
