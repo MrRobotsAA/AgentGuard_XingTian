@@ -57,6 +57,7 @@ const filters = [
   ["change", "改动", FileDiff],
   ["all", "全部", ListTree],
 ] as const;
+const activityLabels: Record<string, string> = { "": "不限活动", any: "全部供应链", ...tagNames };
 const icons: Record<string, typeof Box> = {
   download: ArrowDownToLine,
   git: GitBranch,
@@ -412,7 +413,7 @@ export function Reader({
     });
   }
   function filterTag(t: string) {
-    filter(t === tag ? "" : t);
+    filter(t);
     if (t && view === "change") mode("all");
   }
   function clear() {
@@ -554,22 +555,23 @@ export function Reader({
           button={
             <>
               <Filter size={14} />
-              {tag ? tagNames[tag] || "全部供应链" : "供应链"}
+              {activityLabels[tag]}
               <ChevronDown size={13} />
             </>
           }
         >
           {(close) =>
-            ["", "any", ...tags].map((t) => (
+            Object.entries(activityLabels).map(([t, label]) => (
               <button
                 key={t}
+                aria-pressed={tag === t}
                 onClick={() => {
                   filterTag(t);
                   close();
                 }}
               >
                 <TagIcon tag={t} />
-                {t ? tagNames[t] || "全部供应链" : "不限活动"}
+                {label}
                 {t && <small>{counts[t]}</small>}
                 {tag === t && <Check size={14} />}
               </button>
@@ -721,7 +723,7 @@ export function Reader({
                     onClick={() => {
                       search("");
                       find(false);
-                      filterTag(t);
+                      filterTag(tag === t ? "" : t);
                       if (window.innerWidth <= 1100) toggle(false);
                     }}
                   >

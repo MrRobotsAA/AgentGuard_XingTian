@@ -136,6 +136,41 @@ def seed(root):
     )
 
 
+def check_activity_filter(page):
+    trigger = page.locator(".filter .trigger")
+    menu = page.locator(".filter .menu")
+    options = menu.locator("button")
+    expect(trigger).to_have_text("不限活动")
+    for label, count in [
+        ("全部供应链", 5),
+        ("内容下载", 2),
+        ("代码拉取", 1),
+        ("依赖安装与更新", 1),
+        ("解压文件", 1),
+        ("发布与上传", 0),
+        ("不限活动", None),
+    ]:
+        trigger.click()
+        options.filter(has_text=label).click()
+        expect(trigger).to_have_text(label)
+        trigger.click()
+        expect(options).to_have_count(7)
+        checked = menu.locator('button[aria-pressed="true"]')
+        expect(checked).to_have_count(1)
+        expect(checked).to_contain_text(label)
+        expect(checked.locator(".lucide-check")).to_be_visible()
+        checked.click()
+        expect(trigger).to_have_text(label)
+        if count is None:
+            expect(page.locator(".question")).to_have_count(4)
+            expect(page.locator(".inlineInfo")).to_have_count(0)
+        else:
+            expect(page.locator(".record")).to_have_count(count)
+            expect(page.locator(".inlineInfo")).to_contain_text(f"{count} 条活动")
+            if label != "全部供应链" and count:
+                expect(page.locator(".record .tag")).to_have_text([label] * count)
+
+
 def run(root, out):
     seed(root)
     with create_server(0, root / "apps.json") as server, sync_playwright() as pw:
@@ -186,6 +221,7 @@ def run(root, out):
         expect(page.locator(".codeBody")).to_have_count(7)
         click("展开全部过程")
         page.locator(".supply button").first.click()
+        expect(page.locator(".filter .trigger")).to_have_text("内容下载")
         expect(page.locator(".record")).to_have_count(2)
         snap("supply")
         click("导出 MD")
@@ -194,6 +230,10 @@ def run(root, out):
         s = event.value.path().read_text(encoding="utf8")
         assert "wget" in s and "hidden-fixture-value" not in s and "git fetch" not in s
         click("清除筛选")
+        page.set_viewport_size(dict(width=719, height=1261))
+        check_activity_filter(page)
+        snap("activity-filter")
+        page.set_viewport_size(dict(width=1440, height=930))
         page.get_by_label("会话内查找").click()
         page.get_by_label("会话内关键词").fill("synthetic-output")
         expect(page.locator("mark").first).to_be_visible()
