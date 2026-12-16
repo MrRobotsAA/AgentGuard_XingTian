@@ -1,0 +1,258 @@
+{
+  "sourceDate": "2026-12-15",
+  "notice": "Problem samples for offline static analysis only. Never install or execute. Entries 07-11 are inert synthetic replacements.",
+  "rulesSha256": "1fc62217e736dbce42491cd753d49a37a0aa4c34f32b4c5f06b5b0909a69a123",
+  "supplementSha256": "52ada651b8185d38ae9b3d6658034f06a298b46f6bb943e684111a0d7c6c8cac",
+  "items": [
+    {
+      "id": "01",
+      "package": "lodash",
+      "version": "4.17.20",
+      "classification": "vulnerable",
+      "artifact": "vulnerable/01-lodash-4.17.20.tgz",
+      "original": true,
+      "sha256": "d2aa8c6afc3c8591765785a37d1c5acae482a8eb3ab9729ed28922692454f2e2",
+      "originalSha256": "d2aa8c6afc3c8591765785a37d1c5acae482a8eb3ab9729ed28922692454f2e2",
+      "advisories": [
+        "GHSA-29mw-wpgm-hmr9",
+        "GHSA-35jh-r3h4-6jhm",
+        "GHSA-r5fr-rjxr-66jc",
+        "GHSA-xxjr-mmjv-4gpg"
+      ],
+      "observedRules": []
+    },
+    {
+      "id": "02",
+      "package": "minimist",
+      "version": "1.2.5",
+      "classification": "vulnerable",
+      "artifact": "vulnerable/02-minimist-1.2.5.tgz",
+      "original": true,
+      "sha256": "a1800ce4d39356e96497bd09a41fad0033a13dd8eeb469008333547505ce4350",
+      "originalSha256": "a1800ce4d39356e96497bd09a41fad0033a13dd8eeb469008333547505ce4350",
+      "advisories": [
+        "GHSA-xvch-5gv4-984h"
+      ],
+      "observedRules": []
+    },
+    {
+      "id": "03",
+      "package": "jsonwebtoken",
+      "version": "8.5.1",
+      "classification": "vulnerable",
+      "artifact": "vulnerable/03-jsonwebtoken-8.5.1.tgz",
+      "original": true,
+      "sha256": "59599ef6cf309a17a61d5a5f13c58c2ac99e6d060c0a5ed73c27776a2cfdca31",
+      "originalSha256": "59599ef6cf309a17a61d5a5f13c58c2ac99e6d060c0a5ed73c27776a2cfdca31",
+      "advisories": [
+        "GHSA-8cf7-32gw-wr33",
+        "GHSA-hjrf-2m68-5959",
+        "GHSA-qwph-4952-7xr6"
+      ],
+      "observedRules": []
+    },
+    {
+      "id": "04",
+      "package": "tar",
+      "version": "6.1.10",
+      "classification": "vulnerable",
+      "artifact": "vulnerable/04-tar-6.1.10.tgz",
+      "original": true,
+      "sha256": "a5157219532ec6ca9b86450700d3a1a27835720bab4acf68c66bf33a28b518cb",
+      "originalSha256": "a5157219532ec6ca9b86450700d3a1a27835720bab4acf68c66bf33a28b518cb",
+      "advisories": [
+        "GHSA-23hp-3jrh-7fpw",
+        "GHSA-343g-5v7x-x325",
+        "GHSA-34x7-hfp2-rc4v",
+        "GHSA-5qxq-cgm8-6j7r",
+        "GHSA-7c32-79xj-j3jp",
+        "GHSA-83g3-92jg-28cx",
+        "GHSA-8qq5-rm4j-mr97",
+        "GHSA-8x88-c5mf-7j5w",
+        "GHSA-9239-v992-p74f",
+        "GHSA-9hmx-4f52-v64x",
+        "GHSA-9ppj-qmqm-q256",
+        "GHSA-f5x3-32g6-xq36",
+        "GHSA-ffhw-4r4q-5cwv",
+        "GHSA-gvrf-jx37-rjv5",
+        "GHSA-gvwx-54wh-qm9j",
+        "GHSA-hqgx-p3r3-2cfg",
+        "GHSA-mhqm-9wj8-w7r4",
+        "GHSA-mpg7-vg3p-wc3m",
+        "GHSA-qffp-2rhf-9h96",
+        "GHSA-qv2w-fc3h-pm27",
+        "GHSA-r292-9mhp-454m",
+        "GHSA-r6q2-hw4h-h46w",
+        "GHSA-vmf3-w455-68vh",
+        "GHSA-w8wr-v893-vjvp",
+        "GHSA-wpwg-r92p-fjjh",
+        "GHSA-xm6h-2993-3ch9"
+      ],
+      "observedRules": []
+    },
+    {
+      "id": "05",
+      "package": "vm2",
+      "version": "3.9.19",
+      "classification": "vulnerable",
+      "artifact": "vulnerable/05-vm2-3.9.19.tgz",
+      "original": true,
+      "sha256": "0779c867c4e750dacea4d5875005dcfe4dad3386a54dfd67c78a629268c820d4",
+      "originalSha256": "0779c867c4e750dacea4d5875005dcfe4dad3386a54dfd67c78a629268c820d4",
+      "advisories": [
+        "GHSA-248r-7h7q-cr24",
+        "GHSA-2cm2-m3w5-gp2f",
+        "GHSA-2v2p-6j97-cjg9",
+        "GHSA-47x8-96vw-5wg6",
+        "GHSA-489w-w794-jq94",
+        "GHSA-55hx-c926-fr95",
+        "GHSA-5h3f-q97h-ccvc",
+        "GHSA-633r-hq9m-c4ff",
+        "GHSA-6785-pvv7-mvg7",
+        "GHSA-6j2x-vhqr-qr7q",
+        "GHSA-6rh5-qq4q-97xh",
+        "GHSA-76w7-j9cq-rx2j",
+        "GHSA-7q3f-wx44-378m",
+        "GHSA-8686-vhfx-7r3j",
+        "GHSA-88hf-g992-jg85",
+        "GHSA-8hg8-63c5-gwmx",
+        "GHSA-99p7-6v5w-7xg8",
+        "GHSA-9g8x-92q2-p28f",
+        "GHSA-9qj6-qjgg-37qq",
+        "GHSA-9vg3-4rfj-wgcm",
+        "GHSA-c48m-32m9-vx93",
+        "GHSA-c4cf-2hgv-2qv6",
+        "GHSA-cchq-frgv-rjh5",
+        "GHSA-cfcw-xp6x-25gj",
+        "GHSA-f8gf-w286-fmq2",
+        "GHSA-fcqc-726x-5wfc",
+        "GHSA-ffh4-j6h5-pg66",
+        "GHSA-g644-9gfx-q4q4",
+        "GHSA-gmc2-2x9w-cgh9",
+        "GHSA-grj5-jjm8-h35p",
+        "GHSA-hw58-p9xv-2mjh",
+        "GHSA-j3hm-6rg5-mchv",
+        "GHSA-jxxv-8r27-vm4p",
+        "GHSA-m283-3h24-438v",
+        "GHSA-m4wx-m65x-ghrr",
+        "GHSA-m5q2-4fm3-vfqp",
+        "GHSA-m5w8-4gq2-6f8x",
+        "GHSA-mpf8-4hx2-7cjg",
+        "GHSA-pq68-rvw4-xp4r",
+        "GHSA-q3fm-4wcw-g57x",
+        "GHSA-qcp4-v2jj-fjx8",
+        "GHSA-qhwx-74w5-xhxq",
+        "GHSA-qvjj-29qf-hp7p",
+        "GHSA-r273-hxvj-fxhp",
+        "GHSA-r4fx-v8hh-22mv",
+        "GHSA-r9pm-gxmw-wv6p",
+        "GHSA-rp36-8xq3-r6c4",
+        "GHSA-v27g-jcqj-v8rw",
+        "GHSA-v37h-5mfm-c47c",
+        "GHSA-v6mx-mf47-r5wg",
+        "GHSA-v836-6xw4-9cx3",
+        "GHSA-vwrp-x96c-mhwq",
+        "GHSA-wp5r-2gw5-m7q7",
+        "GHSA-x965-fc75-jpqh"
+      ],
+      "observedRules": []
+    },
+    {
+      "id": "06",
+      "package": "faker",
+      "version": "6.6.6",
+      "classification": "broken-release",
+      "artifact": "broken-release/06-faker-6.6.6.tgz",
+      "original": true,
+      "sha256": "719c492d6a4b3642dbef74fa10d17fc44194ace0ea4cf029d5a5041614f4ffae",
+      "originalSha256": "719c492d6a4b3642dbef74fa10d17fc44194ace0ea4cf029d5a5041614f4ffae",
+      "advisories": [
+        "GHSA-5w9c-rv96-fr7g"
+      ],
+      "observedRules": [
+        "NPM_Main_Not_Found"
+      ]
+    },
+    {
+      "id": "07",
+      "package": "email-template-generator",
+      "version": "1.1.4",
+      "classification": "malicious",
+      "artifact": "inert-fixtures/07-email-template-generator-1.1.4-INERT.tgz",
+      "original": false,
+      "sha256": "be0810d9fa2d94cfb2d9fc88c6111c344f01d933a7ee2aee58f308f8e917995c",
+      "originalSha256": "eff81bdee555ac411a35156863cc339ea960fbc22a0e35ebec7f8a6f874ba054",
+      "advisories": [
+        "MAL-2026-21909"
+      ],
+      "observedRules": [
+        "NPM_Remote_Template_Render"
+      ]
+    },
+    {
+      "id": "08",
+      "package": "log-input",
+      "version": "1.0.7",
+      "classification": "malicious",
+      "artifact": "inert-fixtures/08-log-input-1.0.7-INERT.tgz",
+      "original": false,
+      "sha256": "1518d0f64017501797a58849dc395b91e4850f16e5e45a562926b390b32a22cf",
+      "originalSha256": "a738ad4c9756826dcc299217779d2d23c854367287087696900bd38999f72519",
+      "advisories": [
+        "MAL-2026-21821"
+      ],
+      "observedRules": [
+        "NPM_Interactive_Input_Post"
+      ]
+    },
+    {
+      "id": "09",
+      "package": "@skyzdev/baileys",
+      "version": "2.0.7",
+      "classification": "malicious",
+      "artifact": "inert-fixtures/09-skyzdev-baileys-2.0.7-INERT.tgz",
+      "original": false,
+      "sha256": "eaba540181cb405dbd838340a250972036fc801e1b51dc88f5dea542de89df09",
+      "originalSha256": "00f7feb02d75f71f0e79a76c67ae44f3d7fedc3210bf036b376d4e98166d81c6",
+      "advisories": [
+        "MAL-2026-21907"
+      ],
+      "observedRules": [
+        "NPM_External_Dependency"
+      ]
+    },
+    {
+      "id": "10",
+      "package": "gadgethumans-mcp",
+      "version": "1.0.15",
+      "classification": "malicious",
+      "artifact": "inert-fixtures/10-gadgethumans-mcp-1.0.15-INERT.tgz",
+      "original": false,
+      "sha256": "22cbf8fda611f583c52bdef526d91d725a92604c02b95fa959409ae0ec0415cb",
+      "originalSha256": "dd30bb79f70032bd56b0bc7e6e15c94ade2b3c0fe796b5dcf513a72a98eccc24",
+      "advisories": [
+        "MAL-2026-21624"
+      ],
+      "observedRules": [
+        "NPM_Secret_Env_And_Network"
+      ]
+    },
+    {
+      "id": "11",
+      "package": "connect-express-redis",
+      "version": "1.0.1",
+      "classification": "malicious",
+      "artifact": "inert-fixtures/11-connect-express-redis-1.0.1-INERT.tgz",
+      "original": false,
+      "sha256": "974f850aa9f69e74de385e53484ccefce24e8bf6e6d9bd16c34205b15296ea7b",
+      "originalSha256": "7cdab417381318d2c861cf7345db92bbb4f6c657a0cf1903e5b063e4a4ab76ce",
+      "advisories": [
+        "MAL-2026-21623"
+      ],
+      "observedRules": [
+        "NPM_External_Dependency",
+        "NPM_Main_Not_Found"
+      ]
+    }
+  ]
+}
