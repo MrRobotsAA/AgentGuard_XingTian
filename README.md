@@ -8,7 +8,7 @@
 
 ## 运行
 
-使用 Python 3.11 或更新版本。已提交构建好的静态资源，使用时不需要安装 Node.js 或 Python 第三方依赖。在仓库根目录执行以下命令，也可以在 Windows 双击 `start.cmd`。
+使用 Python 3.11 或更新版本。已提交构建好的静态资源，普通会话浏览不需要安装 Node.js 或 Python 第三方依赖。网络监控另需本机采集组件。在仓库根目录执行以下命令，也可以在 Windows 双击 `start.cmd`。
 
 ```powershell
 python server.py --open
@@ -22,9 +22,19 @@ python server.py --open
 
 - 点击活跃会话、工具调用、供应链活动、文件改动四个数字区域，可以在下方查看相应记录。点击趋势图图例能单独查看一条曲线，点击环形图或分类名称能查看该类活动。
 - 最近活动默认显示供应链调用，可切换到失败调用或其他类别。点击会话打开对话，点击具体活动定位到对应的工具记录。本机应用区域保留全部应用入口，显示所选时段的会话数和最近记录的模型。
-- 功能中心汇总当前入口与后续规划。下载物扫描可手动启动。标记「规划中」的功能仅展示预期用途，尚未采集网络连接或实施阻断。
+- 功能中心汇总当前入口与后续规划。可手动启动下载物扫描和进程网络监控。更新任务识别、模型中转研判和阻断仍在规划中。
 
 统计使用本机自然日，时间范围包含今天。缺少时间的记录按日志文件修改时间归入。全局视图按日志文件的实际路径去重。活跃会话指窗口内有可见消息或调用记录的会话。工具结果并入原调用，文件改动按涉及编辑或写入的调用计数。同一次供应链调用命中多个标签时，总览按首个标签归类一次，详情保留全部标签。工具执行失败并不代表安全告警。
+
+## 进程网络监控
+
+进入[网络监控](http://127.0.0.1:8765/#network)，手动填写一个或多个 PID，或点选运行中的智能体。核对进程名和启动时间后开始监控。默认跟踪子进程。点选进程树节点查看该进程的速率、累计流量与连接，切换到「Windows TCP」可查看系统当前连接。
+
+开始前可分别开启「采集数据包摘要」和「本地留存」。点击 RustNet 连接查看真实包长、源和目的地址、端口、DNS 域名、可见 TLS SNI 及 HTTP 请求摘要。不解密 HTTPS。留存仅保存最近 10 轮摘要，每轮最多 2,000 条包记录，可回看和删除。
+
+默认启动服务时不开启采集。兼容原有单 Claude 进程命令 `python server.py --monitor-claude 1234 --open`，将 1234 换成实际 PID。关闭标签页不停止采集。点击「停止监控」、所有跟踪进程退出或关闭服务可结束采集。
+
+仅支持 Windows x64，需 Npcap、RustNet 1.8.0 和 `requirements-network.txt` 中的依赖。详见[安装、数据流与边界](docs/RustNet实时监控.md)。
 
 ## 会话浏览
 
@@ -95,4 +105,4 @@ npm run build
 python -m unittest discover -v
 ```
 
-前端为 React、TypeScript 和 esbuild。开发时可另开终端运行 `npm run dev` 监听源码改动，并刷新浏览器。提交前重新执行生产构建并同步 `static/`。主服务使用 Python 标准库。可选浏览器测试需要 Python Playwright 和已安装的 Edge，运行 `python -m tests.ui_smoke`、`python -m tests.overview_ui`。完成 AIYara 离线配置后可运行 `python -m tests.scan_ui`。测试使用临时合成数据，在 `.testdata/` 下输出截图，不修改本机应用配置。
+前端为 React、TypeScript 和 esbuild。开发时可另开终端运行 `npm run dev` 监听源码改动，并刷新浏览器。提交前重新执行生产构建并同步 `static/`。可选浏览器测试需要 Python Playwright 和已安装的 Edge，运行 `python -m tests.ui_smoke`、`python -m tests.overview_ui`、`python -m tests.network_ui`。完成 AIYara 离线配置后可运行 `python -m tests.scan_ui`。测试使用临时合成数据，在 `.testdata/` 下输出截图，不修改本机应用配置。

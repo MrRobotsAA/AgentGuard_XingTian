@@ -141,7 +141,7 @@ def run(root, out):
             expect(page.locator(".planDialog")).to_contain_text("规划中")
             page.keyboard.press("Escape")
             click(".features .segment", "已开放")
-            expect(page.locator(".featureGrid button")).to_have_count(5)
+            expect(page.locator(".featureGrid button")).to_have_count(6)
             page.get_by_label("配置 Claude Code").click()
             expect(page.locator(".panelHead h2")).to_have_text("Claude Code")
             assert not errors, errors

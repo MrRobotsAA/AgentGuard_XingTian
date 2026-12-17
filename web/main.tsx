@@ -23,6 +23,7 @@ import {
   WifiOff,
   LayoutDashboard,
   FileScan,
+  Network,
 } from "lucide-react";
 import { AppIcon, Notice, Popup, tail, time, date, useResource, type App, type Meta } from "./common";
 import { Reader } from "./reader";
@@ -30,6 +31,11 @@ import { Settings, Editor } from "./settings";
 import "./style.css";
 import { Overview, type Snapshot } from "./overview";
 import { Scanner } from "./scanner";
+import { NetworkPage } from "./network";
+
+function pageFromHash() {
+  return location.hash === "#network" ? "network" : location.hash === "#scan" ? "scan" : "overview";
+}
 
 function groupDay(s: string) {
   const today = new Date(),
@@ -44,17 +50,16 @@ function groupDay(s: string) {
 
 function Shell() {
   const [tick, bump] = useState(0);
-  const [page, setPage] = useState<"overview" | "sessions" | "settings" | "scan">(
-    location.hash === "#scan" ? "scan" : "overview",
-  );
+  const [page, setPage] = useState<"overview" | "sessions" | "settings" | "scan" | "network">(pageFromHash);
   useEffect(() => {
-    const change = () => setPage(location.hash === "#scan" ? "scan" : "overview");
+    const change = () => setPage(pageFromHash());
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);
   useEffect(() => {
-    if (page === "scan" || location.hash === "#scan")
-      history.replaceState(null, "", location.pathname + location.search + (page === "scan" ? "#scan" : ""));
+    const hash = page === "scan" || page === "network" ? "#" + page : "";
+    if (hash || pageFromHash() !== "overview")
+      history.replaceState(null, "", location.pathname + location.search + hash);
   }, [page]);
   const home = page === "overview",
     settings = page === "settings";
@@ -176,13 +181,17 @@ function Shell() {
             <FileScan />
             下载物扫描
           </button>
+          <button className={page === "network" ? "current" : ""} onClick={() => setPage("network")}>
+            <Network />
+            网络监控
+          </button>
           <button className={settings ? "current" : ""} onClick={() => go(true)}>
             <SlidersHorizontal />
             应用配置
           </button>
         </nav>
         <div className="topRight">
-          {settings || page === "scan" ? (
+          {settings || page === "scan" || page === "network" ? (
             <span className="local">
               <i />
               本地服务
@@ -213,6 +222,8 @@ function Shell() {
         <Notice error={apps.error} busy={apps.busy} />
       ) : page === "scan" ? (
         <Scanner tick={tick} />
+      ) : page === "network" ? (
+        <NetworkPage tick={tick} />
       ) : home ? (
         <Overview
           apps={apps.data!}
@@ -224,6 +235,7 @@ function Shell() {
           setScope={setScope}
           add={() => edit(null)}
           scan={() => setPage("scan")}
+          network={() => setPage("network")}
           configure={(id) => {
             if (id) pick(id);
             go(true);

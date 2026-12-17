@@ -59,7 +59,10 @@ lucide-react/dist/esm/shared/src/utils.js:
 lucide-react/dist/esm/defaultAttributes.js:
 lucide-react/dist/esm/Icon.js:
 lucide-react/dist/esm/createLucideIcon.js:
+lucide-react/dist/esm/icons/activity.js:
 lucide-react/dist/esm/icons/app-window.js:
+lucide-react/dist/esm/icons/archive.js:
+lucide-react/dist/esm/icons/arrow-down-left.js:
 lucide-react/dist/esm/icons/arrow-down-right.js:
 lucide-react/dist/esm/icons/arrow-down-to-line.js:
 lucide-react/dist/esm/icons/arrow-down-wide-narrow.js:
@@ -74,6 +77,7 @@ lucide-react/dist/esm/icons/bot.js:
 lucide-react/dist/esm/icons/box.js:
 lucide-react/dist/esm/icons/boxes.js:
 lucide-react/dist/esm/icons/brain-circuit.js:
+lucide-react/dist/esm/icons/cable.js:
 lucide-react/dist/esm/icons/chart-no-axes-combined.js:
 lucide-react/dist/esm/icons/check.js:
 lucide-react/dist/esm/icons/chevron-down.js:
@@ -94,6 +98,7 @@ lucide-react/dist/esm/icons/file-diff.js:
 lucide-react/dist/esm/icons/file-down.js:
 lucide-react/dist/esm/icons/file-scan.js:
 lucide-react/dist/esm/icons/file-search.js:
+lucide-react/dist/esm/icons/file-stack.js:
 lucide-react/dist/esm/icons/file-text.js:
 lucide-react/dist/esm/icons/fingerprint.js:
 lucide-react/dist/esm/icons/folder-closed.js:
@@ -102,7 +107,9 @@ lucide-react/dist/esm/icons/folder-open.js:
 lucide-react/dist/esm/icons/folder-search.js:
 lucide-react/dist/esm/icons/funnel.js:
 lucide-react/dist/esm/icons/git-branch.js:
+lucide-react/dist/esm/icons/git-fork.js:
 lucide-react/dist/esm/icons/hard-drive.js:
+lucide-react/dist/esm/icons/history.js:
 lucide-react/dist/esm/icons/info.js:
 lucide-react/dist/esm/icons/layers.js:
 lucide-react/dist/esm/icons/layout-dashboard.js:
@@ -113,12 +120,15 @@ lucide-react/dist/esm/icons/list.js:
 lucide-react/dist/esm/icons/loader-circle.js:
 lucide-react/dist/esm/icons/message-square-text.js:
 lucide-react/dist/esm/icons/messages-square.js:
+lucide-react/dist/esm/icons/monitor.js:
 lucide-react/dist/esm/icons/network.js:
 lucide-react/dist/esm/icons/package-open.js:
 lucide-react/dist/esm/icons/package-plus.js:
 lucide-react/dist/esm/icons/panel-left.js:
 lucide-react/dist/esm/icons/panel-right.js:
+lucide-react/dist/esm/icons/pause.js:
 lucide-react/dist/esm/icons/pencil.js:
+lucide-react/dist/esm/icons/play.js:
 lucide-react/dist/esm/icons/plus.js:
 lucide-react/dist/esm/icons/radio.js:
 lucide-react/dist/esm/icons/refresh-cw.js:
@@ -129,6 +139,7 @@ lucide-react/dist/esm/icons/shield-ban.js:
 lucide-react/dist/esm/icons/shield-check.js:
 lucide-react/dist/esm/icons/shield-question-mark.js:
 lucide-react/dist/esm/icons/sliders-horizontal.js:
+lucide-react/dist/esm/icons/square.js:
 lucide-react/dist/esm/icons/terminal.js:
 lucide-react/dist/esm/icons/text-search.js:
 lucide-react/dist/esm/icons/trash-2.js:

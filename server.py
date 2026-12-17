@@ -10,6 +10,7 @@ from urllib.parse import urlsplit, unquote
 import webbrowser
 from guard.library import Library, inspect_app, config_text
 from guard.overview import overview
+from guard.network import NetworkMonitor, resolve
 from guard.scan import MAX_UPLOAD, ScanService
 
 ROOT = Path(__file__).resolve().parent
@@ -104,6 +105,33 @@ class Handler(BaseHTTPRequestHandler):
             lib = self.server.library
             if self.path == "/api/apps":
                 res = lib.list()
+            elif self.path == "/api/network/status" and not obj:
+                res = self.server.network.status()
+            elif self.path == "/api/network/resolve" and set(obj) == {"pid"}:
+                res = resolve(obj["pid"])
+            elif self.path == "/api/network/start" and {"pid", "created"} <= set(
+                obj
+            ) <= {"pid", "created", "follow", "packets", "retain"}:
+                res = self.server.network.start(**obj)
+            elif self.path == "/api/network/packets" and {"session"} <= set(obj) <= {
+                "session",
+                "pid",
+                "flow",
+                "protocol",
+                "saved",
+            }:
+                res = self.server.network.packets(**obj)
+            elif self.path == "/api/network/history" and not obj:
+                res = self.server.network.archive.list()
+            elif self.path == "/api/network/replay" and set(obj) == {"session"}:
+                res = self.server.network.archive.read(obj["session"])
+                res.pop("frames", None)
+            elif self.path == "/api/network/delete" and set(obj) == {"session"}:
+                res = self.server.network.delete(obj["session"])
+            elif self.path == "/api/network/stop" and not obj:
+                res = self.server.network.stop()
+            elif self.path.startswith("/api/network/"):
+                raise ValueError("网络监控参数错误")
             elif self.path == "/api/scan/status":
                 res = self.server.scans.status()
             elif self.path == "/api/scan/run":
@@ -139,8 +167,16 @@ class Handler(BaseHTTPRequestHandler):
             self.send({"error": "无法解析该数据，请核对会话格式"}, 500)
 
 
+class LocalServer(ThreadingHTTPServer):
+    def server_close(self):
+        super().server_close()
+        if hasattr(self, "network"):
+            self.network.stop()
+
+
 def create_server(port, settings):
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server = LocalServer(("127.0.0.1", port), Handler)
+    server.network = NetworkMonitor(settings.parent)
     server.nonce = secrets.token_hex(32)
     server.library = Library(settings)
     server.scans = ScanService(settings.parent)
@@ -152,11 +188,20 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--open", action="store_true")
     parser.add_argument(
+        "--monitor-claude", type=int, metavar="PID", help="启动时监听指定的 Claude 进程"
+    )
+    parser.add_argument(
         "--settings", type=Path, default=ROOT / ".agentguard" / "apps.json"
     )
     args = parser.parse_args()
     with create_server(args.port, args.settings) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
+        if args.monitor_claude is not None:
+            try:
+                server.network.start(str(args.monitor_claude))
+                url += "#network"
+            except ValueError as exc:
+                parser.error(str(exc))
         print("AgentGuard  " + url, flush=True)
         if args.open:
             webbrowser.open(url)

@@ -65,6 +65,7 @@ type Props = {
   setScope: (id: string) => void;
   add: () => void;
   scan: () => void;
+  network: () => void;
   configure: (id?: string) => void;
   open: (app?: string, id?: string, entry?: number) => void;
 };
@@ -406,11 +407,13 @@ function Features({
   configure,
   show,
   scan,
+  network,
 }: {
   open: () => void;
   configure: () => void;
   show: (k: string) => void;
   scan: () => void;
+  network: () => void;
 }) {
   const [detail, select] = useState<Feature>();
   const [filter, setFilter] = useState("全部");
@@ -445,15 +448,21 @@ function Features({
       action: scan,
     },
     {
+      title: "网络监控",
+      icon: Network,
+      summary: "按进程、连接和数据包查看实时流量",
+      action: network,
+    },
+    {
       title: "资产发现",
       icon: ScanSearch,
       summary: "识别本机智能体、插件与 MCP 服务",
       note: "自动识别安装位置、版本和进程，区分正在运行的应用、已安装应用和残留记录。当前可在应用配置中手动接入。",
     },
     {
-      title: "网络与更新监控",
+      title: "更新行为识别",
       icon: Globe2,
-      summary: "用 RustNet 关联网络连接和更新任务",
+      summary: "关联网络连接、软件包与更新任务",
       note: "结合进程归属、连接目标、下载记录和版本变化，还原软件从检查更新到安装的各个阶段。",
     },
     {
@@ -556,6 +565,7 @@ export function Overview({
   configure,
   add,
   scan,
+  network,
 }: Props) {
   const [kind, choose] = useState("supply");
   const current = apps.find((a) => a.id === scope);
@@ -681,6 +691,7 @@ export function Overview({
           configure={() => configure(current?.id)}
           show={show}
           scan={scan}
+          network={network}
         />
       </div>
     </main>
