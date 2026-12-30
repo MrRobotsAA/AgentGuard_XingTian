@@ -1,39 +1,45 @@
-// AgentGuard npm review signals. Static co-occurrence only, no claim of execution.
-rule NPM_Remote_Template_Render {
+// AgentGuard npm static signals. "manifest" rules apply only to package.json.
+// The two script rules are independent of the package name and version.
+rule NPM_Athena_Hooks_Install : manifest {
     strings:
-        $request = /fetch\s*\(/
-        $url = /https?:\/\/[0-9]{1,3}(\.[0-9]{1,3}){3}[:\/]/
-        $response = /\.text\s*\(/
-        $render = /ejs\s*\.\s*render\s*\(/
+        $name = /"name"\s*:\s*"@athena-ui-components\/hooks"/
+        $version = /"version"\s*:\s*"0\.2\.14"/
+        $scripts = /"scripts"\s*:\s*\{/
+        $pre = /"preinstall"\s*:\s*"\s*node\s+(\.\/)?index\.js\s*"/
+        $post = /"postinstall"\s*:\s*"\s*node\s+(\.\/)?index\.js\s*"/
     condition:
         all of them
 }
 
-rule NPM_Interactive_Input_Post {
+rule NPM_Athena_OAST_Profile {
     strings:
-        $stdin = "process.stdin"
-        $prompt = /\.question\s*\(/
-        $post = /\.post\s*\(/
-        $decode = "Buffer.from"
-        $encoding = "base64" nocase
+        $host = /os\s*\.\s*hostname\s*\(/
+        $user = /os\s*\.\s*userInfo\s*\(/
+        $context_env = /Object\s*\.\s*keys\s*\(\s*process\s*\.\s*env\s*\)/
+        $context_ip = /os\s*\.\s*networkInterfaces\s*\(/
+        $context_org = "registered_org"
+        $oast = ".oast.pro" nocase
+        $http = /http\s*\.\s*request\s*\(/
+        $base64 = "base64" fullword nocase
+        $dns = "nslookup" fullword nocase
+        $exec = /execSync\s*\(/
     condition:
-        all of them
+        $host and $user and 1 of ($context_*) and $oast and
+        (($http and $base64) or ($dns and $exec))
 }
 
-rule NPM_Secret_Env_And_Network {
+rule NPM_Athena_Discord_Profile {
     strings:
-        $env = /process\s*\.\s*env\b/
-        $secret = /PRIVATE_KEY|SECRET_KEY|MNEMONIC|SEED_PHRASE/ nocase
-        $net = /fetch\s*\(|\.post\s*\(/
+        $host = /os\s*\.\s*hostname\s*\(/
+        $user = /os\s*\.\s*userInfo\s*\(/
+        $context_ip = /os\s*\.\s*networkInterfaces\s*\(/
+        $context_org = "registered_org"
+        $context_domain = "ad_domain"
+        $service = "discord.com" nocase
+        $webhook = "/api/webhooks/" nocase
+        $request = /https\s*\.\s*request\s*\(/
         $method = "POST" fullword nocase
-        $encode = "base64" nocase
     condition:
-        all of them
-}
-
-rule NPM_External_Dependency {
-    strings:
-        $deps = /"(dependencies|optionalDependencies)"\s*:\s*\{[^}]{0,4096}"\s*:\s*"(git\+|git:|github:|https?:\/\/)/ nocase
-    condition:
-        $deps
+        $host and $user and 1 of ($context_*) and
+        $service and $webhook and $request and $method
 }

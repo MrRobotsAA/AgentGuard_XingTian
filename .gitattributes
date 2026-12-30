@@ -1,0 +1,4 @@
+# Scan reports compare the SHA-256 of the exact rule source across platforms.
+guard/npm_signals.yar text eol=lf
+guard/pi_signals.yar text eol=lf
+*.sh text eol=lf

@@ -1,12 +1,16 @@
-"""One Npcap reader per interface. Only decoded, bounded metadata crosses the reader."""
+"""Npcap on Windows and a separate, restricted dumpcap process on Linux."""
 
 import ctypes as ct
 import os
 from pathlib import Path
 import re
+import subprocess
+import sys
 from socket import AF_INET, AF_INET6, inet_ntop
 from struct import unpack_from, error as StructError
 from urllib.parse import urlsplit
+
+DUMPCAP = Path("/usr/local/lib/agentguard/dumpcap")
 
 
 def domain(s):
@@ -155,6 +159,10 @@ def decode(b, dlt, stamp, length):
                 i += 4
             if eth not in (0x0800, 0x86DD):
                 return None
+        elif dlt in (113, 276):  # Linux cooked SLL / SLL2
+            if word(b, 14 if dlt == 113 else 0) not in (0x0800, 0x86DD):
+                return None
+            i = 16 if dlt == 113 else 20
         elif dlt in (0, 108):
             i = 4
         elif dlt in (12, 101, 228, 229):
@@ -236,8 +244,69 @@ class Header(ct.Structure):
     ]
 
 
+def read_pcap(stream, stop, emit, ready):
+    """Bound classic pcap reads; wake up on stop even on an idle interface."""
+    from select import select
+
+    def read(n):
+        data = bytearray()
+        while len(data) < n:
+            if stop.is_set():
+                raise InterruptedError()
+            if not select([stream], [], [], 0.15)[0]:
+                continue
+            chunk = os.read(stream.fileno(), n - len(data))
+            if not chunk:
+                raise OSError("dumpcap 意外退出")
+            data.extend(chunk)
+        return data
+
+    header = read(24)
+    fmt, scale = {
+        b"\xd4\xc3\xb2\xa1": ("<", 1000),
+        b"\xa1\xb2\xc3\xd4": (">", 1000),
+        b"\x4d\x3c\xb2\xa1": ("<", 1000000),
+        b"\xa1\xb2\x3c\x4d": (">", 1000000),
+    }[bytes(header[:4])]
+    dlt = unpack_from(fmt + "I", header, 20)[0] & 0xFFFF
+    if dlt not in (0, 1, 12, 101, 108, 113, 228, 229, 276):
+        raise OSError("暂不支持此链路类型")
+    ready()
+    while not stop.is_set():
+        sec, frac, length, total = unpack_from(fmt + "IIII", read(16))
+        if length > 8192 or length > total:
+            raise OSError("无效的帧长度")
+        row = decode(bytes(read(length)), dlt, sec * 1000 + frac // scale, total)
+        if row:
+            emit(row)
+
+
+def linux_frames(adapter, stop, emit, ready):
+    args = [str(DUMPCAP), "-q", "-p", "-i", adapter, "-s", "8192", "-P", "-w", "-"]
+    with subprocess.Popen(
+        args,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        bufsize=0,
+    ) as proc:
+        try:
+            read_pcap(proc.stdout, stop, emit, ready)
+        except InterruptedError:
+            if not stop.is_set():
+                raise
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=0.5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
 def read_frames(adapter, stop, emit, ready):
     """Open Npcap in non-promiscuous, nonblocking mode, never write a pcap file."""
+    if sys.platform == "linux":
+        return linux_frames(adapter, stop, emit, ready)
     lib = ct.CDLL(str(Path(os.environ["SystemRoot"]) / "System32/Npcap/wpcap.dll"))
     ptr = ct.c_void_p
     buf = ct.create_string_buffer(256)

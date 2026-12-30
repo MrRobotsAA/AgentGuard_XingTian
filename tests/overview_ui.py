@@ -22,7 +22,7 @@ def sample(root):
         ("git fetch origin", "Git"),
         ("npm install example", "Bash"),
         ("tar -xzf sample.tgz", "Shell"),
-        ("wget https://example.org/sample", "Bash"),
+        ("wget --no-check-certificate https://example.org/sample", "Bash"),
         ("npm publish --dry-run", "Shell"),
         ("curl https://example.org/releases", "PowerShell"),
         ("pip install example", "Bash"),
@@ -136,14 +136,30 @@ def run(root, out):
             page.locator(".featureGrid").scroll_into_view_if_needed()
             page.screenshot(path=str(out / "features.png"))
             click(".features .segment", "规划中")
-            expect(page.locator(".featureGrid button")).to_have_count(7)
+            expect(page.locator(".featureGrid button")).to_have_count(6)
             page.locator(".featureGrid button").filter(has_text="告警中心").click()
             expect(page.locator(".planDialog")).to_contain_text("规划中")
             page.keyboard.press("Escape")
             click(".features .segment", "已开放")
-            expect(page.locator(".featureGrid button")).to_have_count(6)
+            expect(page.locator(".featureGrid button")).to_have_count(7)
             page.get_by_label("配置 Claude Code").click()
             expect(page.locator(".panelHead h2")).to_have_text("Claude Code")
+            click("nav", "安全总览")
+            click(".dashTitle", "Pi 研判")
+            expect(page.locator(".rvPage")).to_be_visible()
+            page.locator(".rvPage select").first.select_option("claude")
+            page.get_by_role("button", name="开始本地检测").click()
+            expect(page.locator(".rvFinding").first).to_contain_text("证书校验")
+            for width in (1280, 719, 360):
+                page.set_viewport_size(dict(width=width, height=900))
+                assert page.locator(".rvPage").evaluate("el=>el.scrollWidth<=el.clientWidth+1"), width
+                page.screenshot(path=str(out / f"review-{width}.png"))
+            with page.expect_download() as download:
+                page.locator(".rvExport").click()
+            result = json.loads(download.value.path().read_text(encoding="utf-8"))
+            assert result["pi"]["state"] == "off" and result["findings"][0]["code"] == "weak_tls"
+            page.locator(".rvFinding .rvRecord button").first.click()
+            expect(page.locator(".record.show").first).to_contain_text("wget")
             assert not errors, errors
             browser.close()
         finally:

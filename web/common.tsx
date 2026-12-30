@@ -70,7 +70,7 @@ export const errorText = (e: unknown) => (e instanceof Error ? e.message : Strin
 
 export async function api<T>(
   endpoint: string,
-  params: Record<string, string> = {},
+  params: Record<string, unknown> = {},
   signal?: AbortSignal,
 ): Promise<T> {
   const response = await fetch("/api/" + endpoint, {

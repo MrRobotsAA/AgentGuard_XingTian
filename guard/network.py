@@ -6,6 +6,7 @@ from hashlib import sha256
 from ipaddress import ip_address
 import json
 import os
+import platform
 from pathlib import Path
 import re
 import secrets
@@ -14,7 +15,8 @@ import subprocess
 from threading import Event, Lock, Thread
 from time import monotonic, time
 
-from .packets import domain, read_frames
+from .packets import DUMPCAP, domain, read_frames
+from .setup_aiyara import LINUX, STATE
 
 try:
     import psutil
@@ -25,27 +27,98 @@ ROOT = Path(__file__).resolve().parents[1]
 EXE = ROOT / ".agentguard/rustnet/rustnet-v1.8.0-x86_64-pc-windows-msvc/rustnet.exe"
 DIGEST = "932eb9fd46b7613a3a5d7b9660fa0ded5280cead808bc122693729735978d466"
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-LOOP = r"\Device\NPF_Loopback"
+
+
+def loop_device():
+    """WSL mirrored networking may route 127.0.0.1 via loopback0 instead of lo."""
+    if not LINUX:
+        return r"\Device\NPF_Loopback"
+    try:
+        data = subprocess.check_output(
+            ["/usr/sbin/ip", "-j", "route", "get", "127.0.0.1"],
+            timeout=2,
+            stderr=subprocess.DEVNULL,
+        )
+        return json.loads(data)[0]["dev"]
+    except (
+        OSError,
+        subprocess.SubprocessError,
+        ValueError,
+        KeyError,
+        IndexError,
+        TypeError,
+    ):
+        return "lo"
+
+
+LOOP = loop_device()
+LOOPBACKS = {LOOP, "lo"} if LINUX else {LOOP}
+if LINUX:
+    EXE = Path("/usr/local/lib/agentguard/rustnet")
+    DIGEST = {
+        "x86_64": "93bee441626a594656f006f1528625950d8572ec7ac318960b931960e07fefe8",
+        "aarch64": "629b5c3d60e4bc3fd4312795b246bdcae3ae3404f03df0f7434c06585f5f9486",
+    }.get(platform.machine(), "")
+CAPTURE = "Linux 采集权限" if LINUX else "Npcap"
 MAX_ROOTS = 16
 MAX_PROCESSES = 256
 MAX_PACKETS = 2000
 MAX_SESSIONS = 10
 
 
+def can_capture(binary):
+    """Require an executable with effective CAP_NET_RAW, not a privileged web process."""
+    if not os.access(binary, os.X_OK):
+        return False
+    try:
+        caps = os.getxattr(binary, "security.capability")
+    except OSError:
+        return False
+    # vfs_cap_data is little-endian. Test effective flag and the low permitted word.
+    return len(caps) >= 12 and bool(
+        caps[0] & 1 and int.from_bytes(caps[4:8], "little") & (1 << 13)
+    )
+
+
+def tcp_only():
+    return LINUX and (not DIGEST or not can_capture(EXE))
+
+
 def prerequisite():
-    if os.name != "nt":
-        return "当前仅支持 Windows x64。"
+    if os.name != "nt" and not LINUX:
+        return "当前支持 Windows x64 和 Linux。"
     if not psutil:
         return "请先安装 requirements-network.txt 中的依赖，并重新启动服务。"
-    if not EXE.is_file():
+    if not LINUX and not EXE.is_file():
         return "缺少 RustNet 1.8.0，请按 README 安装 Windows 版及 Npcap。"
+    return ""
+
+
+def node_agent(argv):
+    """Label a supported CLI entrypoint without retaining its arguments."""
+    if len(argv) < 2:
+        return ""
+    script = argv[1].replace("\\", "/").lower()
+    if script.startswith("-"):
+        return ""
+    for key, folder in (("pi", "/pi-coding-agent/"), ("claude", "/claude-code/"), ("codex", "/@openai/codex/")):
+        if script.rsplit("/", 1)[-1] == key or folder in script:
+            return key
     return ""
 
 
 def identify(pid):
     try:
         p = psutil.Process(pid)
+        if LINUX and p.uids().real != os.getuid():
+            return None
         info = {"pid": pid, "created": int(p.create_time() * 1000), "name": p.name()}
+        if info["name"].lower().removesuffix(".exe") in ("node", "nodejs", "bun"):
+            try:
+                if label := node_agent(p.cmdline()):
+                    info["agent"] = label
+            except psutil.Error:
+                pass
         if not p.is_running():
             return None
         return info
@@ -73,13 +146,17 @@ def resolve(pids):
 
 
 def targets():
-    if not psutil or os.name != "nt":
+    if not psutil or (os.name != "nt" and not LINUX):
         return []
-    quick = {"claude.exe", "codex.exe", "pi.exe"}
+    quick = (
+        {"claude", "codex", "pi"} if LINUX else {"claude.exe", "codex.exe", "pi.exe"}
+    )
     result = []
     for p in psutil.process_iter(["name"]):
-        if (p.info["name"] or "").lower() in quick:
-            if t := identify(p.pid):
+        name = (p.info["name"] or "").lower()
+        match = name in quick
+        if match or name.removesuffix(".exe") in ("node", "nodejs", "bun"):
+            if (t := identify(p.pid)) and (match or t.get("agent")):
                 result.append(t)
     return sorted(result, key=lambda p: -p["created"])[:24]
 
@@ -154,7 +231,7 @@ def tcp_table(pids):
             for c in psutil.net_connections(kind="tcp")
             if c.pid in pids and c.raddr
         ][:1024]
-    except psutil.Error:
+    except (psutil.Error, RuntimeError, OSError):
         return None
 
 
@@ -173,8 +250,8 @@ def adapters(devices, connections, route):
     selected = {}
     for d in devices:
         name = d["name"]
-        if name == LOOP:
-            selected[name] = "本机回环"
+        if name in LOOPBACKS:
+            selected[name] = "本机回环 · " + name if LINUX else "本机回环"
         elif ips.intersection(ip.split("%")[0] for ip in d["addresses"]):
             selected[name] = d.get("description") or name
     return selected
@@ -274,7 +351,7 @@ class Traffic:
             or runtime.get("capture_error")
             or runtime["capture_status"] != "healthy"
         ):
-            raise ValueError("接口采集异常，请检查 Npcap 和网卡状态。")
+            raise ValueError(f"接口采集异常，请检查 {CAPTURE} 和网卡状态。")
         if runtime["status"] != "running":
             return False
         allowed = allowed if allowed is not None else {self.pid: 0}
@@ -288,7 +365,7 @@ class Traffic:
             if first < allowed[pid]:
                 continue
             local, remote = row["local"], row["remote"]
-            if ip_address(remote["ip"]).is_loopback != (adapter == LOOP):
+            if ip_address(remote["ip"]).is_loopback != (adapter in LOOPBACKS):
                 continue
             key = (adapter, row["id"])
             traffic = row["traffic"]
@@ -348,6 +425,26 @@ class Traffic:
                 ]
             )
         return True
+
+    def observe_tcp(self, rows, stamp):
+        """Unprivileged Linux mode. Keep endpoint observations, never invent byte counters."""
+        for row in self.recent.values():
+            row["historic"] = True
+        for row in rows:
+            key = tuple(
+                row[k] for k in ("pid", "local", "port", "remote", "remotePort")
+            )
+            if key not in self.marks:
+                if len(self.marks) >= 16384:
+                    raise ValueError("TCP endpoint limit")
+                self.marks[key] = len(self.marks) + 1
+                self.by_pid[row["pid"]]["count"] += 1
+            self.recent.pop(key, None)
+            self.recent[key] = dict(
+                row, historic=False, last=stamp, flow=self.marks[key]
+            )
+        while len(self.recent) > 1024:
+            del self.recent[next(iter(self.recent))]
 
     def sample(self, now):
         prev, up, down = self.last_sample
@@ -409,7 +506,7 @@ class Archive:
         # A single atomic document keeps packet/connection identifiers in sync.
         doc = {**state, "phase": "saved", "tcp": [], "saved": int(time() * 1000)}
         with self.lock:
-            self.root.mkdir(parents=True, exist_ok=True)
+            self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
             tmp = path.with_suffix(".tmp")
             try:
                 tmp.write_text(
@@ -432,11 +529,13 @@ class Archive:
             for file in self.files()[:MAX_SESSIONS]:
                 try:
                     d = json.loads(file.read_text(encoding="utf8"))
+                    d.setdefault("tcpOnly", False)
                     items.append(
                         {
                             k: d[k]
                             for k in (
                                 "session",
+                                "tcpOnly",
                                 "started",
                                 "saved",
                                 "target",
@@ -464,6 +563,7 @@ class Capture:
         self.session = secrets.token_hex(12)
         self.archive = archive
         self.follow = follow
+        self.tcp_only = tcp_only()
         self.members = {t["pid"]: dict(t, parent=None, alive=True) for t in self.roots}
         self.lock = Lock()
         self.stop = Event()
@@ -488,6 +588,8 @@ class Capture:
             w = self.traffic.window
             data = dict(
                 session=self.session,
+                platform="Linux" if LINUX else "Windows",
+                tcpOnly=self.tcp_only,
                 target=self.target,
                 roots=self.roots,
                 phase=self.phase,
@@ -563,7 +665,7 @@ class Capture:
                                 )
                             )
                     del doc
-            self.fail("RustNet 已退出，请检查 Npcap 服务与抓包权限。")
+            self.fail(f"RustNet 已退出，请检查 {CAPTURE} 和网卡权限。")
         except (
             OSError,
             KeyError,
@@ -588,7 +690,8 @@ class Capture:
         except (OSError, AttributeError, ValueError, KeyError):
             with self.lock:
                 self.packetReady.discard(adapter)
-                self.packetError = "部分网卡无法读取逐包数据，请检查 Npcap。连接统计仍由 RustNet 提供。"
+                backend = "dumpcap 及其采集权限" if LINUX else "Npcap"
+                self.packetError = f"部分网卡无法读取逐包数据，请检查 {backend}。连接统计仍由 RustNet 提供。"
 
     def exited(self):
         with self.lock:
@@ -611,9 +714,27 @@ class Capture:
         children = []
         threads = []
         try:
+            last_save = 0
+            if self.tcp_only:
+                self.message = "仅采集系统 TCP 连接。安装 RustNet 并应用采集组权限后可查看流量与报文。"
+                while not self.stop.is_set():
+                    self.refresh_members()
+                    if self.stop.is_set():
+                        break
+                    if self.tcp is None:
+                        return self.fail("系统 TCP 表不可用，请检查进程权限。")
+                    with self.lock:
+                        self.phase = "running"
+                        self.stamp = int(time() * 1000)
+                        self.traffic.observe_tcp(self.tcp, self.stamp)
+                    if self.archive and monotonic() - last_save > 10:
+                        self.save()
+                        last_save = monotonic()
+                    self.stop.wait(0.5)
+                return
             if sha256(EXE.read_bytes()).hexdigest() != DIGEST:
                 return self.fail(
-                    "RustNet 文件校验失败，请重新解压官方 Windows x64 1.8.0 版本。"
+                    "RustNet 文件校验失败，请重新安装适用于本系统的 1.8.0 版本。"
                 )
             result = subprocess.run(
                 [str(EXE), "--list-interfaces"],
@@ -628,12 +749,12 @@ class Capture:
             self.refresh_members()
             devices = adapters(json.loads(result.stdout), self.tcp, default_ip())
             if not devices:
-                return self.fail("未找到可采集网卡，请检查 Npcap 和本地路由。")
+                return self.fail(f"未找到可采集网卡，请检查 {CAPTURE} 和本地路由。")
             with self.lock:
                 self.interfaces = devices
-                if len(devices) == 1 and LOOP in devices:
+                if set(devices) <= LOOPBACKS:
                     self.message = "未匹配外部网卡，当前仅监听本机回环。"
-                elif LOOP not in devices:
+                elif not LOOPBACKS.intersection(devices):
                     self.message = "未找到回环接口，本机代理连接可能缺失。"
             for adapter in devices:
                 if self.stop.is_set():
@@ -697,7 +818,7 @@ class Capture:
                     last_save = now
         except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError):
             self.fail(
-                "无法启动或更新采集，请检查 Npcap、程序版本、进程数量与抓包权限。"
+                f"无法启动或更新采集，请检查 {CAPTURE}、程序版本、进程数量与抓包权限。"
             )
         finally:
             self.stop.set()
@@ -727,7 +848,7 @@ class Capture:
 
 
 class NetworkMonitor:
-    def __init__(self, root=ROOT / ".agentguard"):
+    def __init__(self, root=STATE):
         self.capture = None
         self.archive = Archive(root)
         self.lock = Lock()
@@ -737,7 +858,11 @@ class NetworkMonitor:
             state = self.capture.view() if self.capture else {"phase": "idle"}
         live = state["phase"] in ("starting", "running")
         return dict(
-            targets=[] if live else targets(), requirement=prerequisite(), **state
+            targets=[] if live else targets(),
+            requirement=prerequisite(),
+            tcpFallback=tcp_only(),
+            packetAvailable=not LINUX or (not tcp_only() and can_capture(DUMPCAP)),
+            **{"platform": "Linux" if LINUX else "Windows", **state},
         )
 
     def start(self, pid, created=None, follow="0", packets="0", retain="0"):
@@ -747,9 +872,13 @@ class NetworkMonitor:
             if any(v not in ("0", "1") for v in (follow, packets, retain)):
                 raise ValueError("监控选项无效。")
             roots = resolve(pid)
+            if packets == "1" and LINUX and (tcp_only() or not can_capture(DUMPCAP)):
+                raise ValueError("请先安装 RustNet、dumpcap 并应用采集权限。")
             if created is None:
-                if len(roots) != 1 or roots[0]["name"].lower() != "claude.exe":
-                    raise ValueError("请选择正在运行的 claude.exe 进程。")
+                if len(roots) != 1 or roots[0]["name"].lower() != (
+                    "claude" if LINUX else "claude.exe"
+                ):
+                    raise ValueError("请选择正在运行的 Claude 进程。")
             elif created != ",".join(str(t["created"]) for t in roots):
                 raise ValueError("目标进程已变化，请重新确认 PID。")
             self.capture = Capture(

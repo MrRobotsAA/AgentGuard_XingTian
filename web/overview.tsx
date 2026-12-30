@@ -65,6 +65,7 @@ type Props = {
   setScope: (id: string) => void;
   add: () => void;
   scan: () => void;
+  review: () => void;
   network: () => void;
   configure: (id?: string) => void;
   open: (app?: string, id?: string, entry?: number) => void;
@@ -407,12 +408,14 @@ function Features({
   configure,
   show,
   scan,
+  review,
   network,
 }: {
   open: () => void;
   configure: () => void;
   show: (k: string) => void;
   scan: () => void;
+  review: () => void;
   network: () => void;
 }) {
   const [detail, select] = useState<Feature>();
@@ -469,7 +472,7 @@ function Features({
       title: "运行行为追踪",
       icon: Workflow,
       summary: "关联文件、进程树和后续外联",
-      note: "将工具调用与 Windows 文件和进程事件关联，区分申请执行、实际执行和证据缺失。",
+      note: "将工具调用与本机文件和进程事件关联，区分申请执行、实际执行和证据缺失。",
     },
     {
       title: "模型与中转监测",
@@ -478,10 +481,10 @@ function Features({
       note: "结合授权的请求日志与连接元数据，识别服务端点变更、未批准的中转及调用异常。",
     },
     {
-      title: "风险研判",
+      title: "Pi 风险研判",
       icon: BrainCircuit,
-      summary: "规则初筛、垂域模型复核与离线评测",
-      note: "校验行为是否符合任务授权和软件声明，记录证据与置信度，用脱敏数据对比规则和模型的效果。",
+      summary: "关联会话、进程流量与 YARA 证据",
+      action: review,
     },
     {
       title: "告警中心",
@@ -565,6 +568,7 @@ export function Overview({
   configure,
   add,
   scan,
+  review,
   network,
 }: Props) {
   const [kind, choose] = useState("supply");
@@ -589,6 +593,10 @@ export function Overview({
         <div className="dashToolbar">
           <div className="dashTitle">
             <h1>智能体安全总览</h1>
+            <button className="reviewLink" onClick={review}>
+              <BrainCircuit size={15} />
+              Pi 研判
+            </button>
             <button
               onClick={() => document.getElementById("features")?.scrollIntoView({ behavior: "smooth" })}
             >
@@ -691,6 +699,7 @@ export function Overview({
           configure={() => configure(current?.id)}
           show={show}
           scan={scan}
+          review={review}
           network={network}
         />
       </div>

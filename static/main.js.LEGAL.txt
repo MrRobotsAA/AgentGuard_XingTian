@@ -67,12 +67,14 @@ lucide-react/dist/esm/icons/arrow-down-right.js:
 lucide-react/dist/esm/icons/arrow-down-to-line.js:
 lucide-react/dist/esm/icons/arrow-down-wide-narrow.js:
 lucide-react/dist/esm/icons/arrow-down.js:
+lucide-react/dist/esm/icons/arrow-left.js:
 lucide-react/dist/esm/icons/arrow-right.js:
 lucide-react/dist/esm/icons/arrow-up-right.js:
 lucide-react/dist/esm/icons/arrow-up-wide-narrow.js:
 lucide-react/dist/esm/icons/arrow-up.js:
 lucide-react/dist/esm/icons/asterisk.js:
 lucide-react/dist/esm/icons/bell-ring.js:
+lucide-react/dist/esm/icons/bookmark-check.js:
 lucide-react/dist/esm/icons/bot.js:
 lucide-react/dist/esm/icons/box.js:
 lucide-react/dist/esm/icons/boxes.js:
@@ -92,6 +94,7 @@ lucide-react/dist/esm/icons/cloud-upload.js:
 lucide-react/dist/esm/icons/copy.js:
 lucide-react/dist/esm/icons/corner-down-right.js:
 lucide-react/dist/esm/icons/cpu.js:
+lucide-react/dist/esm/icons/download.js:
 lucide-react/dist/esm/icons/earth.js:
 lucide-react/dist/esm/icons/file-code-corner.js:
 lucide-react/dist/esm/icons/file-diff.js:
@@ -100,7 +103,9 @@ lucide-react/dist/esm/icons/file-scan.js:
 lucide-react/dist/esm/icons/file-search.js:
 lucide-react/dist/esm/icons/file-stack.js:
 lucide-react/dist/esm/icons/file-text.js:
+lucide-react/dist/esm/icons/files.js:
 lucide-react/dist/esm/icons/fingerprint.js:
+lucide-react/dist/esm/icons/flask-conical.js:
 lucide-react/dist/esm/icons/folder-closed.js:
 lucide-react/dist/esm/icons/folder-cog.js:
 lucide-react/dist/esm/icons/folder-open.js:
@@ -132,6 +137,8 @@ lucide-react/dist/esm/icons/play.js:
 lucide-react/dist/esm/icons/plus.js:
 lucide-react/dist/esm/icons/radio.js:
 lucide-react/dist/esm/icons/refresh-cw.js:
+lucide-react/dist/esm/icons/save.js:
+lucide-react/dist/esm/icons/scan-line.js:
 lucide-react/dist/esm/icons/scan-search.js:
 lucide-react/dist/esm/icons/search.js:
 lucide-react/dist/esm/icons/settings-2.js:

@@ -86,6 +86,7 @@ const phases = {
   saved: "留存回看",
 };
 type Session = {
+  tcpOnly?: boolean;
   session: string;
   target: Target;
   roots: Target[];
@@ -97,6 +98,10 @@ type Session = {
   received: number;
 };
 type State = Partial<Session> & {
+  platform?: string;
+  tcpOnly?: boolean;
+  tcpFallback?: boolean;
+  packetAvailable?: boolean;
   phase: keyof typeof phases;
   targets?: Target[];
   processes?: Member[];
@@ -232,7 +237,7 @@ function Setup({ data, reload }: { data: State; reload: () => void }) {
         pid: matched.map((t) => t.pid).join(","),
         created: matched.map((t) => t.created).join(","),
         follow: follow ? "1" : "0",
-        packets: packets ? "1" : "0",
+        packets: packets && data.packetAvailable !== false ? "1" : "0",
         retain: retain ? "1" : "0",
       });
       reload();
@@ -243,11 +248,19 @@ function Setup({ data, reload }: { data: State; reload: () => void }) {
     }
   }
   const options = [
-    { label: "跟踪子进程", detail: "自动纳入新发现的后代进程", on: follow, set: followSet, icon: GitFork },
+    {
+      label: "跟踪子进程",
+      detail: "自动纳入新发现的后代进程",
+      on: follow,
+      set: followSet,
+      icon: GitFork,
+    },
     {
       label: "采集数据包摘要",
-      detail: "显示四元组、包长及协议字段",
-      on: packets,
+      detail:
+        data.packetAvailable === false ? "需配置 RustNet 与 dumpcap 权限" : "显示四元组、包长及协议字段",
+      disabled: data.packetAvailable === false,
+      on: packets && data.packetAvailable !== false,
       set: packetSet,
       icon: Layers,
     },
@@ -271,7 +284,7 @@ function Setup({ data, reload }: { data: State; reload: () => void }) {
           <Monitor size={18} />
           监控目标
         </h2>
-        <small>Windows · 最多 16 个 PID</small>
+        <small>{data.platform || "Windows"} · 最多 16 个 PID</small>
       </header>
       <form
         onSubmit={(e) => {
@@ -313,7 +326,9 @@ function Setup({ data, reload }: { data: State; reload: () => void }) {
               </span>
             )) ||
             (!error && "正在核对进程…")
-          : "任务管理器 → 详细信息，可查看进程 PID。"}
+          : data.platform === "Linux"
+            ? "可用 ps -u $USER -o pid,comm 查看当前用户的进程号。"
+            : "任务管理器 → 详细信息，可查看进程 PID。"}
       </div>
       {!!data.targets?.length && (
         <div className="netQuick">
@@ -341,9 +356,22 @@ function Setup({ data, reload }: { data: State; reload: () => void }) {
           {error}
         </p>
       )}
+      {data.tcpFallback && !error && (
+        <p className="netHelp">
+          <Info size={15} />
+          当前仅监控 TCP 连接和进程树。启用 RustNet 采集权限后可查看收发量和协议明细。
+        </p>
+      )}
       <div className="netOptions">
-        {options.map(({ label, detail, on, set, icon: Icon }) => (
-          <button key={label} role="switch" aria-label={label} aria-checked={on} onClick={() => set(!on)}>
+        {options.map(({ label, detail, on, set, icon: Icon, disabled }) => (
+          <button
+            key={label}
+            role="switch"
+            disabled={disabled}
+            aria-label={label}
+            aria-checked={on}
+            onClick={() => set(!on)}
+          >
             <Icon size={19} />
             <span>
               <b>{label}</b>
@@ -414,7 +442,8 @@ function RecordList({
               </b>
               <small>
                 {t.session === active ? "采集中 · " : ""}
-                {t.count} 条连接 · {size(t.sent + t.received)} · {t.packetCount} 个包
+                {t.count} 条连接 ·{" "}
+                {t.tcpOnly ? "系统 TCP" : size(t.sent + t.received) + " · " + t.packetCount + " 个包"}
               </small>
             </button>
             {confirm === t.session ? (
@@ -438,11 +467,13 @@ function RecordList({
 
 function ProcessList({
   items,
+  tcpOnly,
   selected,
   pick,
   live,
 }: {
   items: Member[];
+  tcpOnly?: boolean;
   selected: number;
   pick: (id: number) => void;
   live: boolean;
@@ -484,9 +515,14 @@ function ProcessList({
                 </span>
                 <small>
                   {!m.alive ? "已退出 · " : live ? "" : ""}
-                  {m.count || 0} 连接 · <ArrowDown size={11} />
-                  {size(m.received || 0)} <ArrowUp size={11} />
-                  {size(m.sent || 0)}
+                  {m.count || 0} 连接{" "}
+                  {!tcpOnly && (
+                    <>
+                      · <ArrowDown size={11} />
+                      {size(m.received || 0)} <ArrowUp size={11} />
+                      {size(m.sent || 0)}
+                    </>
+                  )}
                 </small>
               </button>
             </div>
@@ -552,7 +588,8 @@ function PacketPanel({
       <header>
         <h2>
           <button aria-label={expanded ? "折叠数据包" : "展开数据包"} onClick={() => expand(!expanded)}>
-            {expanded ? <ChevronDown size={17} /> : <ChevronRight size={17} />}滚动数据包
+            {expanded ? <ChevronDown size={17} /> : <ChevronRight size={17} />}
+            滚动数据包
           </button>{" "}
           <span>{expanded ? shown.length : "已折叠"}</span>
         </h2>
@@ -701,7 +738,7 @@ function Explorer({
   return (
     <>
       <div className="netExplorer">
-        <ProcessList items={items} selected={selected} pick={change} live={live} />
+        <ProcessList items={items} selected={selected} pick={change} live={live} tcpOnly={data.tcpOnly} />
         <section className="dashPanel netTable">
           <header>
             <h2>
@@ -709,26 +746,31 @@ function Explorer({
             </h2>
             {live && (
               <div className="segment">
-                {["RustNet 记录", "Windows TCP"].map((label, i) => (
-                  <button
-                    key={label}
-                    aria-pressed={showWin === !!i}
-                    onClick={() => {
-                      windows(!!i);
-                      selectFlow(undefined);
-                      search("");
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
+                {[data.tcpOnly ? "TCP 记录" : "RustNet 记录", (data.platform || "Windows") + " TCP"].map(
+                  (label, i) => (
+                    <button
+                      key={label}
+                      aria-pressed={showWin === !!i}
+                      onClick={() => {
+                        windows(!!i);
+                        selectFlow(undefined);
+                        search("");
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ),
+                )}
               </div>
             )}
           </header>
           <div className="netFlowBar">
             <small>
               {member
-                ? member.name + " · PID " + member.pid + " · " + (member.packets || 0) + " 个包"
+                ? member.name +
+                  " · PID " +
+                  member.pid +
+                  (data.tcpOnly ? "" : " · " + (member.packets || 0) + " 个包")
                 : "全部进程"}
               {!showWin && data.packetMode ? " · 点击连接查看数据包" : ""}
             </small>
@@ -752,7 +794,7 @@ function Explorer({
                   <th>PID</th>
                   <th>本地地址</th>
                   <th>协议 / 状态</th>
-                  {!showWin && (
+                  {!showWin && !data.tcpOnly && (
                     <>
                       <th>接收 / 发送</th>
                       <th>包数 / 活动</th>
@@ -809,7 +851,7 @@ function Explorer({
                         {r.app && r.app !== r.protocol ? " · " + r.app : ""}
                         <small>{r.historic ? "历史" : r.state}</small>
                       </td>
-                      {!showWin && (
+                      {!showWin && !data.tcpOnly && (
                         <>
                           <td data-label="接收 / 发送">
                             {size(r.received || 0)}
@@ -842,8 +884,10 @@ function Explorer({
           </div>
           <small>
             {showWin
-              ? "Windows 当前连接，包括空闲连接，不参与流量统计。"
-              : "按最近活动排序，显示末次状态。收发量由 RustNet 统计。"}
+              ? (data.platform || "Windows") + " 当前连接，包括空闲连接，不参与流量统计。"
+              : data.tcpOnly
+                ? "按进程和地址端口去重，最多显示最近 1,024 条。已消失的连接标记为历史。"
+                : "按最近活动排序，显示末次状态。收发量由 RustNet 统计。"}
           </small>
         </section>
       </div>
@@ -882,14 +926,14 @@ function Results({ data: all, live }: { data: State; live: boolean }) {
       label: "接收速率",
       icon: ArrowDownLeft,
       value: rate ? size(rate[2]) + "/s" : "—",
-      note: "累计 " + size(data.received || 0),
+      note: data.tcpOnly ? "未采集流量" : "累计 " + size(data.received || 0),
       total: data.received,
     },
     {
       label: "发送速率",
       icon: ArrowUpRight,
       value: rate ? size(rate[1]) + "/s" : "—",
-      note: "累计 " + size(data.sent || 0),
+      note: data.tcpOnly ? "未采集流量" : "累计 " + size(data.sent || 0),
       total: data.sent,
     },
     {
@@ -905,7 +949,11 @@ function Results({ data: all, live }: { data: State; live: boolean }) {
       label: "数据包摘要",
       icon: Layers,
       value: data.packetMode ? data.packetCount?.toLocaleString() : "未开启",
-      note: data.packetMode ? "已关联 · Npcap" : "仅连接统计",
+      note: data.packetMode
+        ? data.platform === "Linux"
+          ? "已关联 · dumpcap"
+          : "已关联 · Npcap"
+        : "仅连接统计",
     },
   ];
   return (
@@ -914,7 +962,7 @@ function Results({ data: all, live }: { data: State; live: boolean }) {
         <header>
           <div>
             <Radio size={17} />
-            <b>RustNet</b>
+            <b>{data.tcpOnly ? "系统 TCP" : "RustNet"}</b>
             <span>
               {member
                 ? member.name + " · PID " + member.pid + " 本进程"
@@ -939,19 +987,21 @@ function Results({ data: all, live }: { data: State; live: boolean }) {
             </div>
           ))}
         </div>
-        <TrafficChart
-          points={points}
-          live={live}
-          empty={
-            !data.count
-              ? live
-                ? "已监听，等待目标进程产生流量"
-                : data.phase === "starting"
-                  ? "正在启动 RustNet…"
-                  : "本轮暂无流量"
-              : ""
-          }
-        />
+        {!data.tcpOnly && (
+          <TrafficChart
+            points={points}
+            live={live}
+            empty={
+              !data.count
+                ? live
+                  ? "已监听，等待目标进程产生流量"
+                  : data.phase === "starting"
+                    ? "正在启动 RustNet…"
+                    : "本轮暂无流量"
+                : ""
+            }
+          />
+        )}
       </section>
       <Explorer data={all} live={live} selected={selected} pick={pick} />
       <div className="netNotes">
@@ -965,7 +1015,11 @@ function Results({ data: all, live }: { data: State; live: boolean }) {
           ) : null}
           <p>
             仅统计匹配进程的连接。
-            {data.packetMode ? "包摘要按连接匹配，可能延迟或缺失。" : "开始前可选择采集单个包的摘要。"}
+            {data.tcpOnly
+              ? "系统连接表可能遗漏短连接。"
+              : data.packetMode
+                ? "包摘要按连接匹配，可能延迟或缺失。"
+                : "开始前可选择采集单个包的摘要。"}
             未解密 HTTPS。{live ? "关闭网页后仍在采集。" : ""}
           </p>
         </div>
@@ -980,7 +1034,9 @@ export function NetworkPage({ tick }: { tick: number }) {
   const [problem, warn] = useState("");
   const [history, openHistory] = useState(false);
   const [saved, replay] = useState("");
-  const now = useResource<State>("network/status", {}, tick + refresh, { interval: 1000 });
+  const now = useResource<State>("network/status", {}, tick + refresh, {
+    interval: 1000,
+  });
   const old = useResource<State>(saved ? "network/replay" : "", { session: saved }, tick);
   const { data, error, busy } = saved ? old : now;
   const active = now.data?.phase === "running" || now.data?.phase === "starting";

@@ -19,10 +19,11 @@ import {
   Fingerprint,
 } from "lucide-react";
 import { api, errorText, Notice, CopyText } from "./common";
+import { ScanRules, type RuleSummary } from "./scanRules";
 import "./scanner.css";
 
-type Source = "original" | "npm" | "structure";
-type Hit = { source: Source; rule: string; path: string; sha256: string };
+type Source = "original" | "npm" | "structure" | "custom";
+type Hit = { source: Source; rule: string; path: string; sha256: string; group?: string };
 type Item = {
   file: string;
   package: string;
@@ -43,6 +44,9 @@ type Report = {
   date: string;
   checksum: string;
   extraChecksum: string;
+  customChecksum?: string;
+  customCount?: number;
+  customGroups?: { name: string; sha256: string }[];
   selfTest: boolean;
   supplement: number;
   finished: string;
@@ -50,10 +54,14 @@ type Report = {
   directory?: string;
   mode: Mode;
 };
-type State = {
+type State = RuleSummary & {
+  ruleError?: string;
   ready: boolean;
+  native?: boolean;
+  baseline?: boolean;
+  currentExtraChecksum?: string;
   directory: string;
-  running: Mode | "";
+  running: Mode | "review" | "";
   error: string;
   samples?: Report;
   upload?: Report;
@@ -62,12 +70,15 @@ const labels: Record<Source, string> = {
   original: "原版 YARA",
   npm: "npm 专项 YARA",
   structure: "包结构检查",
+  custom: "自定义 YARA",
 };
 const reasons: Record<string, string> = {
-  NPM_Remote_Template_Render: "远程获取文本与模板渲染同时出现，需核对模板来源和执行边界。",
-  NPM_Interactive_Input_Post: "交互输入、编码处理与网络提交同时出现，需核对发送的数据。",
-  NPM_Secret_Env_And_Network: "环境变量、密钥字段与网络请求同时出现，需核对敏感数据的去向。",
-  NPM_External_Dependency: "清单直接引用 Git 或远程依赖。请核实仓库来源与固定版本，未拉取远端内容。",
+  NPM_Athena_Hooks_Install:
+    "@athena-ui-components/hooks 0.2.14 在安装前后均声明运行 index.js。请隔离并检查入口脚本。",
+  NPM_Athena_OAST_Profile:
+    "脚本同时包含主机与用户信息采集、OAST 域名及 HTTP 或 DNS 回连特征。请核对外联记录。",
+  NPM_Athena_Discord_Profile:
+    "脚本同时包含主机与用户信息采集、Discord Webhook 和 HTTPS POST 特征。请核对发送内容。",
   NPM_Main_Not_Found: "清单声明的 main 入口在包内未找到，需核对发布内容是否完整。",
 };
 const count = (n: number) => n.toLocaleString("zh-CN");
@@ -80,7 +91,7 @@ function exportReport(report: Report) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
-function PackageRow({ row }: { row: Item }) {
+function PackageRow({ row, baseline }: { row: Item; baseline: boolean }) {
   const [open, toggle] = useState(false);
   return (
     <div className={"packageRow" + (open ? " opened" : "")}>
@@ -96,12 +107,16 @@ function PackageRow({ row }: { row: Item }) {
         </span>
         <span className="pkgCount">{count(row.members)}</span>
         <span className={"originResult " + (has(row, "original") ? "signal" : "")}>
-          {has(row, "original") ? "命中" : row.issues.length ? "未完整" : "未命中"}
+          {!baseline ? "未启用" : has(row, "original") ? "命中" : row.issues.length ? "未完整" : "未命中"}
         </span>
         <span className="npmResult">
           {has(row, "npm") && <small>专项命中</small>}
           {has(row, "structure") && <small>结构异常</small>}
-          {!has(row, "structure") && !has(row, "npm") && (row.issues.length ? "未完整" : "无提示")}
+          {has(row, "custom") && <small className="customMatch">自定义命中</small>}
+          {!has(row, "structure") &&
+            !has(row, "npm") &&
+            !has(row, "custom") &&
+            (row.issues.length ? "未完整" : "无提示")}
         </span>
         <span
           className={"pkgOutcome " + (row.issues.length ? "incomplete" : row.hits.length ? "review" : "")}
@@ -121,9 +136,16 @@ function PackageRow({ row }: { row: Item }) {
           ))}
           {row.hits.map((hit, i) => (
             <div className="evidence" key={i}>
-              <b>{labels[hit.source]}</b>
+              <b>
+                {labels[hit.source]}
+                {hit.group && " · " + hit.group}
+              </b>
               <code>{hit.rule}</code>
-              <p>{reasons[hit.rule] || "内容匹配该规则，需结合包来源和用途进一步确认。"}</p>
+              <p>
+                {hit.source === "custom"
+                  ? "命中用户配置的规则，请结合规则条件和文件用途复核。"
+                  : reasons[hit.rule] || "内容匹配该规则，需结合包来源和用途进一步确认。"}
+              </p>
               <div>
                 <FileCode2 size={15} /> {hit.path}
               </div>
@@ -161,12 +183,13 @@ function Results({ report }: { report: Report }) {
     all: rows,
     original: rows.filter((r) => has(r, "original")),
     npm: rows.filter((r) => has(r, "npm")),
+    custom: rows.filter((r) => has(r, "custom")),
     structure: rows.filter((r) => has(r, "structure")),
     review: rows.filter((r) => r.hits.length),
     partial: rows.filter((r) => r.issues.length),
   };
   const list = groups[filter].filter((r) =>
-    [r.file, r.package, r.version, r.sha256, ...r.hits.flatMap((h) => [h.rule, h.path])]
+    [r.file, r.package, r.version, r.sha256, ...r.hits.flatMap((h) => [h.rule, h.path, h.group])]
       .join(" ")
       .toLowerCase()
       .includes(query.toLowerCase().trim()),
@@ -175,6 +198,7 @@ function Results({ report }: { report: Report }) {
     ["all", "扫描对象"],
     ["original", "原版规则命中"],
     ["npm", "专项规则命中"],
+    ...(report.customCount ? [["custom", "自定义命中"]] : []),
     ["structure", "包结构异常"],
     ["review", "需复核"],
     ["partial", "扫描不完整"],
@@ -182,11 +206,11 @@ function Results({ report }: { report: Report }) {
   const total = rows.reduce((n, r) => n + r.members, 0);
   return (
     <>
-      <section className="scanMetrics">
+      <section className={"scanMetrics" + (report.customCount ? " withCustom" : "")}>
         {metrics.map(([key, label]) => (
           <button key={key} aria-pressed={filter === key} onClick={() => select(key)}>
             {label}
-            <strong>{groups[key].length}</strong>
+            <strong>{key === "original" && !report.rules ? "—" : groups[key].length}</strong>
           </button>
         ))}
       </section>
@@ -221,12 +245,12 @@ function Results({ report }: { report: Report }) {
           <span>包名 / 文件名</span>
           <span>成员数</span>
           <span>原版 YARA</span>
-          <span>npm 补充检查</span>
+          <span>补充检查</span>
           <span>结论</span>
           <span />
         </div>
         {list.map((r) => (
-          <PackageRow row={r} key={r.relative || r.file} />
+          <PackageRow row={r} baseline={report.rules > 0} key={r.relative || r.file} />
         ))}
         {!list.length && (
           <Notice>
@@ -246,19 +270,29 @@ function Results({ report }: { report: Report }) {
       </section>
       <details className="engineMeta">
         <summary>
-          <Layers3 size={16} /> AIYara · YARA {report.engine}　/　VALHALLA {count(report.rules)} 条　/　npm
-          专项 {report.supplement} 条 <ChevronDown size={15} />
+          <Layers3 size={16} /> YARA {report.engine}　/　VALHALLA{" "}
+          {report.rules ? count(report.rules) + " 条" : "未启用"}　/　npm 专项 {report.supplement} 条{" "}
+          {report.customCount ? " / 自定义 " + report.customCount + " 条" : ""}
+          <ChevronDown size={15} />
         </summary>
         <p>
-          原版规则日期 {report.date} · 内置阳性与阴性对照{report.selfTest ? "通过" : "未通过"}
+          {report.date && "原版规则日期 " + report.date + " · "}
+          内置阳性与阴性对照{report.selfTest ? "通过" : "未通过"}
         </p>
-        <p>
-          VALHALLA SHA-256 <code>{report.checksum}</code>
-        </p>
+        {report.checksum && (
+          <p>
+            VALHALLA SHA-256 <code>{report.checksum}</code>
+          </p>
+        )}
         <p>
           npm 专项 SHA-256 <code>{report.extraChecksum}</code>
         </p>
         {report.directory && <p>本次目录 {report.directory}</p>}
+        {report.customGroups?.map((g) => (
+          <p key={g.name}>
+            自定义 · {g.name}　SHA-256 <code>{g.sha256}</code>
+          </p>
+        ))}
         <p>
           原版栏只计 AIYara 自带规则和 VALHALLA 命中。npm
           专项规则只做静态特征匹配，包入口检查独立统计。未执行样本、解析远端依赖或查询漏洞库。
@@ -273,9 +307,12 @@ export function Scanner({ tick }: { tick: number }) {
     [mode, switchTo] = useState<Mode>("samples");
   const [connection, setConnection] = useState("");
   const [pending, send] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [zip, setZip] = useState<File>();
   const file = useRef<HTMLInputElement>(null);
   const request = useRef(0);
   const busy = !!status?.running || pending;
+  const locked = busy || editing || !!status?.ruleError;
   useEffect(() => {
     let timer = 0,
       closed = false;
@@ -298,12 +335,13 @@ export function Scanner({ tick }: { tick: number }) {
       window.clearTimeout(timer);
     };
   }, [tick, status?.running, pending]);
-  async function run(f?: File) {
-    if (busy) return;
+  async function run(f?: File, password = "") {
+    if (locked || !status) return;
     if (f && (!f.size || f.size > 32 * 1024 * 1024)) {
       fail("请选择非空且不超过 32 MiB 的文件");
       return;
     }
+    setZip(undefined);
     ++request.current;
     send(true);
     fail("");
@@ -315,13 +353,15 @@ export function Scanner({ tick }: { tick: number }) {
           headers: {
             "Content-Type": "application/octet-stream",
             "X-File-Name": encodeURIComponent(f.name),
+            "X-Rule-Checksum": status.customChecksum,
+            ...(password ? { "X-Zip-Password": encodeURIComponent(password) } : {}),
             "X-Local-Token": document.querySelector<HTMLMetaElement>("meta[name=local-token]")!.content,
           },
           body: f,
         });
         data = await response.json();
         if (!response.ok) throw new Error(data.error);
-      } else data = await api<State>("scan/run");
+      } else data = await api<State>("scan/run", { checksum: status.customChecksum });
       set(data);
       switchTo(f ? "upload" : "samples");
     } catch (e) {
@@ -340,7 +380,13 @@ export function Scanner({ tick }: { tick: number }) {
           </div>
           <span className="scanBadge">
             {status?.ready ? <CircleCheck size={15} /> : <Info size={15} />}
-            {status?.ready ? "本机 AIYara 已配置" : status ? "未配置引擎" : "正在连接"}
+            {status?.ready
+              ? status.native
+                ? "Linux YARA 已配置"
+                : "本机 AIYara 已配置"
+              : status
+                ? "未配置引擎"
+                : "正在连接"}
           </span>
         </div>
         <section className="scanStart">
@@ -362,29 +408,90 @@ export function Scanner({ tick }: { tick: number }) {
               onChange={(e) => {
                 const f = e.currentTarget.files?.[0];
                 e.currentTarget.value = "";
-                if (f) void run(f);
+                if (f?.name.toLowerCase().endsWith(".zip") && f.size && f.size <= 32 * 1024 * 1024) {
+                  fail("");
+                  setZip(f);
+                } else if (f) void run(f);
               }}
             />
             <button
               className="secondary"
-              disabled={busy || !status?.ready}
+              disabled={locked || !status?.ready}
               onClick={() => file.current?.click()}
             >
               <Upload />
-              选择文件扫描
+              {location.protocol === "https:" ? "上传文件扫描" : "选择文件扫描"}
             </button>
-            <button className="primary" disabled={busy || !status?.directory} onClick={() => run()}>
+            <button className="primary" disabled={locked || !status?.directory} onClick={() => run()}>
               <FileScan />
               扫描样本目录
             </button>
           </div>
         </section>
+        {zip && (
+          <form
+            key={zip.name}
+            className="scanZip"
+            autoComplete="off"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const input = event.currentTarget.querySelector("input")!;
+              void run(zip, input.value);
+              input.value = "";
+            }}
+          >
+            <span>{zip.name}</span>
+            <input
+              type="password"
+              autoFocus
+              aria-label="ZIP 密码"
+              autoComplete="off"
+              maxLength={256}
+              placeholder="ZIP 密码（未加密可留空）"
+            />
+            <button type="submit" className="primary" disabled={locked}>
+              开始扫描
+            </button>
+            <button type="button" className="secondary" onClick={() => setZip(undefined)}>
+              取消
+            </button>
+          </form>
+        )}
         <p className="scanLimits">
-          仅读取本地文件，单文件上限 32 MiB。目录扫描处理 .tgz 和 .tar.gz，单文件可展开
+          {location.protocol === "https:"
+            ? `选中的文件及填写的 ZIP 密码将通过 HTTPS 发送给 ${location.host}。目录扫描在服务器上执行。`
+            : "仅读取本地文件。"}
+          单文件上限 32 MiB。目录扫描处理 .tgz 和 .tar.gz，单文件可展开
           ZIP、TAR、TGZ，其他文件按原始字节检查。
         </p>
+        {status && (
+          <ScanRules
+            summary={status}
+            ready={status.ready}
+            baseline={!!status.baseline}
+            blocked={busy}
+            onEdit={setEditing}
+            onSaved={(summary) => {
+              ++request.current;
+              set((prev) => prev && { ...prev, ...summary });
+              fail("");
+            }}
+          />
+        )}
+        {status?.ruleError && (
+          <div role="alert" className="scanNotice">
+            {status.ruleError}
+          </div>
+        )}
         {status && !status.ready && (
-          <div className="scanNotice">请按 README 的离线配置步骤接入 AIYara.zip。</div>
+          <div className="scanNotice">
+            {status.native
+              ? "请运行 bash setup-ubuntu.sh 安装 Linux 依赖，并检查本机规则源。"
+              : "请按 README 的离线配置步骤接入 AIYara.zip。"}
+          </div>
+        )}
+        {status?.native && status.ready && !status.baseline && (
+          <div className="scanNotice">未启用 VALHALLA 基线规则。可按 Ubuntu 说明接入规则源。</div>
         )}
         {busy && (
           <div className="scanNotice working" role="status">
@@ -409,7 +516,11 @@ export function Scanner({ tick }: { tick: number }) {
           </div>
           {showing && (
             <>
-              <time>{new Date(showing.finished).toLocaleString("zh-CN", { hour12: false })}</time>
+              <time>
+                {new Date(showing.finished).toLocaleString("zh-CN", {
+                  hour12: false,
+                })}
+              </time>
               <button className="secondary" onClick={() => exportReport(showing)}>
                 <ArrowDownToLine />
                 导出 JSON
@@ -417,6 +528,12 @@ export function Scanner({ tick }: { tick: number }) {
             </>
           )}
         </div>
+        {showing && status?.currentExtraChecksum && showing.extraChecksum !== status.currentExtraChecksum && (
+          <div className="scanNotice">此报告使用旧版 npm 专项规则。请重新扫描以查看当前规则的结果。</div>
+        )}
+        {showing && (showing.customChecksum || "") !== status?.customChecksum && (
+          <div className="scanNotice">此报告使用的自定义规则与当前配置不同。请重新扫描以更新结果。</div>
+        )}
         {showing ? (
           <Results key={showing.finished} report={showing} />
         ) : (

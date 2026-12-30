@@ -32,8 +32,10 @@ import "./style.css";
 import { Overview, type Snapshot } from "./overview";
 import { Scanner } from "./scanner";
 import { NetworkPage } from "./network";
+import { Review } from "./review";
 
 function pageFromHash() {
+  if (location.hash === "#review") return "review";
   return location.hash === "#network" ? "network" : location.hash === "#scan" ? "scan" : "overview";
 }
 
@@ -49,15 +51,18 @@ function groupDay(s: string) {
 }
 
 function Shell() {
+  const remote = location.protocol === "https:";
   const [tick, bump] = useState(0);
-  const [page, setPage] = useState<"overview" | "sessions" | "settings" | "scan" | "network">(pageFromHash);
+  const [page, setPage] = useState<"overview" | "sessions" | "settings" | "scan" | "network" | "review">(
+    pageFromHash,
+  );
   useEffect(() => {
     const change = () => setPage(pageFromHash());
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);
   useEffect(() => {
-    const hash = page === "scan" || page === "network" ? "#" + page : "";
+    const hash = page === "scan" || page === "network" || page === "review" ? "#" + page : "";
     if (hash || pageFromHash() !== "overview")
       history.replaceState(null, "", location.pathname + location.search + hash);
   }, [page]);
@@ -191,17 +196,17 @@ function Shell() {
           </button>
         </nav>
         <div className="topRight">
-          {settings || page === "scan" || page === "network" ? (
-            <span className="local">
+          {settings || page === "scan" || page === "network" || page === "review" ? (
+            <span className="local" title={location.host}>
               <i />
-              本地服务
+              {remote ? "远程服务" : "本地服务"}
             </span>
           ) : (
             <button
               className={"liveSwitch " + (!live ? "paused" : loadError ? "offline" : "")}
               aria-label="实时更新"
               aria-pressed={live}
-              title={loadError || (live ? "按本地日志自动更新，点击暂停" : "点击恢复实时更新")}
+              title={loadError || (live ? "按服务端日志自动更新，点击暂停" : "点击恢复实时更新")}
               onClick={() => {
                 localStorage.setItem("agentguard.live", live ? "off" : "on");
                 setLive(!live);
@@ -212,7 +217,11 @@ function Shell() {
             </button>
           )}
           <b />
-          <button title="重新读取本机数据" className="refresh" onClick={refresh}>
+          <button
+            title={remote ? "重新读取服务端数据" : "重新读取本机数据"}
+            className="refresh"
+            onClick={refresh}
+          >
             <RefreshCw size={16} className={busy ? "spin" : ""} />
             <span>{busy ? "读取中" : refreshed ? "已刷新" : "刷新"}</span>
           </button>
@@ -224,6 +233,19 @@ function Shell() {
         <Scanner tick={tick} />
       ) : page === "network" ? (
         <NetworkPage tick={tick} />
+      ) : page === "review" ? (
+        <Review
+          apps={apps.data!}
+          initial={scope}
+          tick={tick}
+          back={() => setPage("overview")}
+          open={(appId, sessionId, entry) => {
+            pick(appId);
+            select(sessionId);
+            setTarget({ id: sessionId, entry });
+            go(false);
+          }}
+        />
       ) : home ? (
         <Overview
           apps={apps.data!}
@@ -235,6 +257,7 @@ function Shell() {
           setScope={setScope}
           add={() => edit(null)}
           scan={() => setPage("scan")}
+          review={() => setPage("review")}
           network={() => setPage("network")}
           configure={(id) => {
             if (id) pick(id);

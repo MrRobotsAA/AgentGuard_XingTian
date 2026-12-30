@@ -1,0 +1,365 @@
+.scanRules {
+  background: #fff;
+  border: 1px solid var(--dash-line);
+  box-shadow: var(--elev);
+  border-radius: 14px;
+  padding: 0 20px;
+  color: #42556a;
+  font-size: 13px;
+}
+.ruleBar,
+.ruleSummary,
+.ruleTools,
+.ruleFooter,
+.ruleName,
+.ruleHints,
+.ruleFeedback,
+.ruleName label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ruleBar {
+  min-height: 56px;
+  padding: 10px 0;
+}
+.ruleBar > svg,
+.ruleToggle,
+.ruleHints button,
+.ruleEmpty > svg {
+  color: var(--accent);
+}
+.ruleBar h2 {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.ruleToggle {
+  margin-left: auto;
+  font-weight: 600;
+  min-height: 32px;
+}
+.ruleSummary {
+  color: #65778a;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ruleSummary span,
+.ruleSummary b {
+  font-size: 12px;
+  background: #f1f5f8;
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-weight: 500;
+}
+.ruleSummary b {
+  color: #007666;
+  background: #e7f7f3;
+}
+#ruleEditor {
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+}
+.ruleTools,
+.ruleFooter {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ruleTools > span,
+.ruleFooter > span {
+  margin-right: auto;
+}
+.ruleTools b {
+  font-weight: 500;
+  color: var(--muted);
+  margin-left: 4px;
+}
+.scanRules .secondary,
+.scanRules .primary {
+  height: 32px;
+  font-size: 12.5px;
+  min-height: 32px;
+}
+.ruleWork,
+.ruleEmpty {
+  margin-top: 14px;
+  border: 1px solid #dbe4ea;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.ruleWork {
+  display: grid;
+  grid-template-columns: minmax(166px, 22%) minmax(0, 1fr);
+}
+.ruleWork aside {
+  background: #f7f9fb;
+  padding: 9px;
+  border-right: 1px solid var(--line);
+  max-height: 330px;
+  overflow: auto;
+}
+.ruleWork aside button {
+  display: flex;
+  padding: 10px 12px;
+  gap: 10px;
+  color: #516579;
+  justify-content: flex-start;
+  width: 100%;
+  text-align: left;
+  border-radius: 8px;
+}
+.ruleWork aside button:hover {
+  background: #edf2f6;
+}
+.ruleWork aside button[aria-pressed="true"] {
+  background: #ddf5ee;
+  color: #006b5c;
+}
+.ruleWork aside span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.ruleWork aside small {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.8;
+  margin-top: 4px;
+}
+.ruleName {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.ruleName input[type="text"],
+.ruleName input:not([type]) {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  min-width: 0;
+  max-width: 350px;
+  flex: 1;
+  padding: 7px 10px;
+  margin-right: auto;
+}
+.ruleName label {
+  cursor: pointer;
+  gap: 5px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.ruleName input[type="checkbox"] {
+  accent-color: var(--accent);
+  margin: 0;
+  width: 15px;
+  height: 15px;
+}
+.ruleName button {
+  width: 27px;
+  height: 27px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.ruleName button:hover {
+  background: var(--mint);
+  color: var(--accent);
+}
+.ruleName button:last-child:hover {
+  background: #fff1ee;
+  color: #ba5343;
+}
+.ruleCode {
+  display: flex;
+  background: #fcfdfd;
+}
+.ruleCode > div,
+.ruleCode textarea {
+  margin: 0;
+  height: 228px;
+  border: 0;
+  padding: 13px 14px;
+  white-space: pre;
+  font: 13px/22px var(--code);
+  tab-size: 4;
+}
+.ruleCode > div {
+  min-width: 46px;
+  background: #f7f9fb;
+  overflow: hidden;
+  color: #8392a1;
+  text-align: right;
+  user-select: none;
+}
+.ruleCode textarea {
+  resize: none;
+  flex: 1;
+  min-width: 0;
+  color: #19364b;
+  background: transparent;
+}
+.ruleCode textarea:focus {
+  outline-offset: -2px;
+}
+.ruleHints,
+.ruleHelp {
+  color: #647588;
+  line-height: 1.65;
+  font-size: 12px;
+}
+.ruleHints {
+  padding: 6px 14px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.ruleHints span {
+  margin-left: auto;
+}
+.ruleHelp {
+  margin: 10px 0 14px;
+}
+.ruleEmpty {
+  border-style: dashed;
+  background: #fbfcfd;
+  text-align: center;
+  padding: 24px 12px;
+}
+.ruleEmpty strong {
+  display: block;
+  margin: 6px 0;
+}
+.ruleEmpty p {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 11px;
+}
+.ruleEmpty .textLink {
+  font-size: 13px;
+  color: var(--accent);
+}
+.ruleFeedback {
+  background: #eaf9f4;
+  color: #007665;
+  padding: 8px 12px;
+  border-radius: 7px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  margin: 0 0 12px;
+  flex-wrap: wrap;
+}
+.ruleFeedback.warn {
+  color: #9c5219;
+  background: #fff3e5;
+}
+.ruleFeedback button {
+  font-weight: 600;
+}
+.ruleName + .ruleFeedback {
+  margin: 7px;
+}
+.ruleFooter > span,
+.ruleReset {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ruleReset {
+  padding: 6px;
+}
+.ruleReset:hover {
+  color: var(--accent);
+}
+.scanPage .npmResult small.customMatch {
+  color: #006f61;
+  background: #dff5ee;
+}
+.scanPage .scanMetrics.withCustom {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.scanMetrics.withCustom button {
+  padding-inline: clamp(8px, 1.45vw, 20px);
+}
+@media (max-width: 880px) {
+  .scanPage .scanMetrics.withCustom {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .scanMetrics.withCustom button {
+    padding-block: 12px;
+  }
+  .scanRules {
+    padding: 0 14px;
+  }
+}
+@media (max-width: 670px) {
+  .ruleBar {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .ruleSummary {
+    order: 1;
+    flex-basis: 100%;
+    gap: 6px;
+  }
+  .ruleSummary span,
+  .ruleSummary b {
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+  .ruleWork {
+    display: block;
+  }
+  .ruleWork aside {
+    display: flex;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 6px;
+  }
+  .ruleWork aside button {
+    width: auto;
+    max-width: 165px;
+    flex: none;
+    padding: 8px;
+  }
+  .ruleName {
+    gap: 6px;
+    padding: 8px;
+  }
+  .ruleCode textarea,
+  .ruleCode > div {
+    padding-inline: 9px;
+    height: 193px;
+    font-size: 12px;
+  }
+  .ruleCode > div {
+    min-width: 35px;
+  }
+  .ruleTools > span,
+  .ruleFooter > span {
+    flex-basis: 100%;
+  }
+  .ruleTools button,
+  .ruleFooter button:not(.ruleReset) {
+    flex: 1;
+  }
+  .scanRules .ruleFooter button {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .ruleHints {
+    gap: 4px;
+  }
+  .ruleFooter .ruleReset {
+    font-size: 11.5px;
+  }
+  .scanPage .scanMetrics.withCustom button {
+    font-size: 11px;
+    padding: 10px 5px;
+  }
+}
+@media (max-width: 400px) {
+  .scanRules {
+    padding: 0 10px;
+  }
+  .scanRules .ruleFooter svg {
+    display: none;
+  }
+  .scanPage .scanMetrics.withCustom {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

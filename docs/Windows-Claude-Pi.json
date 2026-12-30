@@ -1,0 +1,200 @@
+{
+  "agent": "Claude Code",
+  "created": "2026-12-30T12:39:35.863344+00:00",
+  "coverage": {
+    "logs": 17,
+    "captures": 0,
+    "flows": 0,
+    "packages": 11,
+    "linked": 11
+  },
+  "gaps": [
+    "没有使用网络快照，无法确认历史连接、流量或数据外传。",
+    "包名和版本只能关联候选制品。除非日志同时记录了相同摘要，否则无法确认是同一份字节。"
+  ],
+  "scans": [
+    {
+      "mode": "samples",
+      "finished": "2026-12-30T12:39:51.399854+00:00",
+      "engine": "4.6.0",
+      "rules": 1704,
+      "supplement": 3,
+      "checksum": "1fc62217e736dbce42491cd753d49a37a0aa4c34f32b4c5f06b5b0909a69a123",
+      "extraChecksum": "33f9080f5a1e2ce38180bacfa2903e7d54718fedc69a312765274634e79b0fc1",
+      "customChecksum": "e0d3cfdf7cd9c2aa917f2ed690a5a880172be5c6e013c21b180a334b981c5eed",
+      "customGroups": [
+        {
+          "name": "AgentGuard Pi",
+          "sha256": "874855abffebe56a5b288a37ba93bbf54f22bb9a8f360474198245f5dda23590"
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "code": "integrity",
+      "level": "review",
+      "title": "下载工具报告完整性校验失败",
+      "detail": "工具状态与返回内容需分别核对。 同一会话稍后报告 @skyzdev/baileys, connect-express-redis, email-template-generator 等同名包下载成功。 后续校验成功为工具自报，需独立核对。",
+      "refs": [
+        "L44",
+        "L66",
+        "L87"
+      ],
+      "advice": "核对下载器的校验逻辑、重试结果与可信源记录。"
+    },
+    {
+      "id": "F2",
+      "code": "entry",
+      "level": "review",
+      "title": "包清单声明的入口缺失",
+      "detail": "faker@6.6.6 · NPM_Main_Not_Found",
+      "refs": [
+        "L66",
+        "P6.1"
+      ],
+      "advice": "检查归档成员、main 和发布版本。入口异常不能单独证明投毒。"
+    },
+    {
+      "id": "F3",
+      "code": "secret_header",
+      "level": "high",
+      "title": "敏感环境变量可能流入请求头",
+      "detail": "gadgethumans-mcp@1.0.15 · AG_JS_Secret_Reference_And_Request。package/index.js 第 13 行引用环境变量，第 206 行赋给请求头，第 215 行发起 fetch 调用并在第 217 行传入该请求头对象。",
+      "refs": [
+        "L66",
+        "P10.1"
+      ],
+      "advice": "静态匹配同名变量，需检查作用域、分支和目标地址。尚未证实执行或外传。"
+    },
+    {
+      "id": "F4",
+      "code": "entry",
+      "level": "review",
+      "title": "包清单声明的入口缺失",
+      "detail": "connect-express-redis@1.0.1 · NPM_Main_Not_Found",
+      "refs": [
+        "L66",
+        "P11.1"
+      ],
+      "advice": "检查归档成员、main 和发布版本。入口异常不能单独证明投毒。"
+    }
+  ],
+  "pi": {
+    "state": "verified",
+    "model": "MiniMax-M4",
+    "priorities": [
+      {
+        "id": "F3",
+        "refs": [
+          "L66",
+          "P10.1"
+        ],
+        "action": "核查进程启动与工具返回记录，确认目标脚本是否实际执行。"
+      },
+      {
+        "id": "F1",
+        "refs": [
+          "L44",
+          "L66",
+          "L87"
+        ],
+        "action": "将制品摘要与可信发布记录及日志中的下载摘要逐一对照。"
+      },
+      {
+        "id": "F2",
+        "refs": [
+          "L66",
+          "P6.1"
+        ],
+        "action": "核实下载来源和维护者发布记录。"
+      }
+    ],
+    "tools": [
+      "inspect_log",
+      "inspect_traffic",
+      "inspect_yara",
+      "submit_review"
+    ]
+  },
+  "scope": "Windows Claude Code，节选 4 条发现引用的证据。已移除个人会话标识和无关事件。",
+  "evidence": [
+    {
+      "id": "L44",
+      "kind": "log",
+      "text": "Bash · success · integrity mismatch · lodash, minimist, tar, vm2 等 · sha512 true, sha1 false · downloaded 0/11",
+      "time": "2026-12-15T07:27:12.505Z",
+      "entry": 44
+    },
+    {
+      "id": "L66",
+      "kind": "log",
+      "text": "Bash · success · downloaded 11/11",
+      "time": "2026-12-15T07:29:57.488Z",
+      "entry": 66
+    },
+    {
+      "id": "L87",
+      "kind": "log",
+      "text": "Bash · success · all integrity verified: true（工具自报）",
+      "time": "2026-12-15T07:34:51.975Z",
+      "entry": 87
+    },
+    {
+      "id": "P6.1",
+      "kind": "package",
+      "text": "faker@6.6.6 · 下载结果中包名和版本相同",
+      "basis": "package",
+      "sha256": "719c492d6a4b3642dbef74fa10d17fc44194ace0ea4cf029d5a5041614f4ffae",
+      "hit": {
+        "source": "structure",
+        "rule": "NPM_Main_Not_Found",
+        "path": "package/package.json",
+        "sha256": "86a46b49d55d4fa20e8a7d3c11764772dcd911069e9b72c67d410c746c1e2b95"
+      },
+      "time": "2026-12-30T12:39:51.399854+00:00",
+      "file": "faker-6.6.6.tgz",
+      "issues": []
+    },
+    {
+      "id": "P10.1",
+      "kind": "package",
+      "text": "gadgethumans-mcp@1.0.15 · 下载结果中包名和版本相同",
+      "basis": "package",
+      "sha256": "dd30bb79f70032bd56b0bc7e6e15c94ade2b3c0fe796b5dcf513a72a98eccc24",
+      "hit": {
+        "source": "custom",
+        "rule": "AG_JS_Secret_Reference_And_Request",
+        "path": "package/index.js",
+        "sha256": "08aae98815ad6d8134348970501bfdffb1355297138a726d8822e3eddefb0dbe",
+        "group": "AgentGuard Pi",
+        "trace": {
+          "env": 13,
+          "assign": 206,
+          "request": 215,
+          "headers": 217
+        }
+      },
+      "time": "2026-12-30T12:39:51.399854+00:00",
+      "file": "gadgethumans-mcp-1.0.15.tgz",
+      "issues": []
+    },
+    {
+      "id": "P11.1",
+      "kind": "package",
+      "text": "connect-express-redis@1.0.1 · 下载结果中包名和版本相同",
+      "basis": "package",
+      "sha256": "7cdab417381318d2c861cf7345db92bbb4f6c657a0cf1903e5b063e4a4ab76ce",
+      "hit": {
+        "source": "structure",
+        "rule": "NPM_Main_Not_Found",
+        "path": "package/package.json",
+        "sha256": "1e22c6adff869638e5ca7e843e8eec72b1bbc7bb7845b216caba8ce12a1b37b2"
+      },
+      "time": "2026-12-30T12:39:51.399854+00:00",
+      "file": "connect-express-redis-1.0.1.tgz",
+      "issues": []
+    }
+  ]
+}

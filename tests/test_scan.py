@@ -15,6 +15,16 @@ from guard.scan import ScanService, execute, MAX_UPLOAD
 from server import create_server
 
 
+# Inert marker strings only. No credentials, executable scripts or live endpoints.
+PROFILE = b"os.hostname( os.userInfo( os.networkInterfaces("
+OAST = b".oast.pro http.request( base64"
+DISCORD = b"discord.com /api/webhooks/ https.request( POST"
+
+
+def markers(*features):
+    return b"/* synthetic only: " + b" | ".join(features) + b" */"
+
+
 def bundle(files):
     out = io.BytesIO()
     with tarfile.open(mode="w:gz", fileobj=out) as t:
@@ -36,7 +46,7 @@ def sample():
                     "dependencies": {"Example": "https://example.org/sample.tgz"},
                 }
             ).encode(),
-            "package/example.js": b"/* synthetic only */",
+            "package/example.js": markers(PROFILE, OAST),
         }
     )
 
@@ -150,8 +160,60 @@ class StaticScanTests(unittest.TestCase):
             self.skipTest("AIYara offline installation required")
         doc = execute(config, "upload", "fixture.tgz", sample())
         self.assertTrue(doc["selfTest"])
-        self.assertEqual(doc["rules"], 1704)
+        self.assertEqual(doc["rules"], 1704 if config.get("archive") else 0)
+        self.assertEqual(doc["supplement"], 3)
         self.assertEqual(doc["rows"][0]["members"], 2)
         self.assertEqual(
-            [s["source"] for s in doc["rows"][0]["hits"]], ["npm", "structure"]
+            [(s["source"], s["rule"]) for s in doc["rows"][0]["hits"]],
+            [("npm", "NPM_Athena_OAST_Profile"), ("structure", "NPM_Main_Not_Found")],
+        )
+
+    def test_athena_file_scopes_and_controls(self):
+        config = ScanService().config()
+        if not config:
+            self.skipTest("YARA offline installation required")
+        manifest = {
+            "name": "@athena-ui-components/hooks",
+            "version": "0.2.14",
+            "main": "index.js",
+            "scripts": {"postinstall": "node index.js", "preinstall": "node index.js"},
+        }
+        raw = json.dumps(manifest, separators=(",", ":")).encode()
+        archive = io.BytesIO()
+        with ZipFile(archive, "w") as z:
+            z.writestr("snapshot/package/package.json", raw)
+            z.writestr("snapshot/package/index.js", markers(PROFILE, OAST, DISCORD))
+            z.writestr("other.cjs", markers(PROFILE, b".oast.pro nslookup execSync("))
+            z.writestr("webhook.ts", markers(PROFILE, DISCORD))
+            z.writestr("profile.js", markers(PROFILE))
+            z.writestr("endpoints.js", markers(OAST, DISCORD))
+            z.writestr("copy.js", raw)
+            z.writestr("package_info.json", raw)
+            z.writestr("other/package.json", json.dumps(dict(manifest, name="other")))
+            z.writestr(
+                "older/package.json", json.dumps(dict(manifest, version="0.2.13"))
+            )
+            z.writestr(
+                "single/package.json",
+                json.dumps(dict(manifest, scripts={"preinstall": "node index.js"})),
+            )
+            z.writestr(
+                "clean/package.json",
+                json.dumps({"dependencies": {"example": "https://example.org/"}}),
+            )
+            z.writestr(
+                "clean/index.js", b"/* process.env PRIVATE_KEY fetch( POST base64 */"
+            )
+        row = execute(config, "upload", "fixture.zip", archive.getvalue())["rows"][0]
+        self.assertEqual(row["issues"], [])
+        self.assertEqual(row["package"], manifest["name"])
+        self.assertCountEqual(
+            [(h["path"], h["rule"]) for h in row["hits"]],
+            [
+                ("snapshot/package/package.json", "NPM_Athena_Hooks_Install"),
+                ("snapshot/package/index.js", "NPM_Athena_OAST_Profile"),
+                ("snapshot/package/index.js", "NPM_Athena_Discord_Profile"),
+                ("other.cjs", "NPM_Athena_OAST_Profile"),
+                ("webhook.ts", "NPM_Athena_Discord_Profile"),
+            ],
         )
