@@ -4,7 +4,9 @@
 
 [会话浏览器需求与验收](docs/会话浏览器需求.md) · [ADR 总体开发需求](docs/ADR开发需求.md)
 
-**[npm 问题样本与检测结果](samples/npm/README.md)** 仅供离线静态扫描，禁止安装、执行或作为项目依赖。01–06 为漏洞版本或异常发布的原包，07–11 为不可执行的合成测试包，未收录原始恶意载荷。
+**[npm 异常样本库](samples/npm/README.md)**　仅保留 `@athena-ui-components/hooks@0.2.14` 的加密 ZIP。该样本含有安装时调用的可疑脚本，仅供离线静态分析。请勿安装、执行或作为项目依赖。
+
+更多异常样本可参考 [DataDog 恶意软件包数据集](https://github.com/DataDog/malicious-software-packages-dataset/tree/main)。
 
 ## 运行
 

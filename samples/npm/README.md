@@ -1,37 +1,31 @@
-# npm 问题样本
+# npm 异常样本库
 
 > [!WARNING]
-> 仅供离线静态扫描。不要安装、运行、导入或发布这些包，不要将其作为项目依赖。01–06 是存在已知问题的原始 npm 归档。07–11 是合成测试包，不含对应恶意包的源码、凭据、安装脚本或真实依赖地址。
+> 本目录只收录 1 个真实的加密 ZIP，供离线静态分析和检测回归使用。安装脚本会尝试收集本机信息并对外发送。请勿安装、运行、导入或发布包内代码。
 
-样本标签和公告编号来自 2026-12-15 本地样本集及其 OSV 快照。[机器可读清单](manifest.json) 中的 `sha256` 对应仓库内文件，`originalSha256` 对应原始样本，`original` 区分两者。表中问题描述针对原包，最后一列为仓库内归档的复扫结果。
+| 项目 | 内容 |
+| --- | --- |
+| 包名及版本 | `@athena-ui-components/hooks@0.2.14` |
+| 原始归档 | `2026-04-15-@athena-ui-components_hooks-v0.2.14.zip` |
+| 大小 | 4,942 字节 |
+| SHA-256 | `06f8952650173c108a6738a38026720eed37c261f9b09b54eaa11f115ae78bb9` |
+| 包内文件 | `package/package.json`、`package/index.js`，另有一份包外发布元数据 |
+| 机器可读记录 | [manifest.json](manifest.json) |
 
-## 01–06　原始问题包
+## 静态检测结果
 
-| 编号 | 原包与版本 | 已知问题 | 公告示例 | 本项目补充检查 |
-| --- | --- | --- | --- | --- |
-| 01 | [lodash@4.17.20](vulnerable/01-lodash-4.17.20.tgz) | 命令注入、原型污染及正则拒绝服务 | CVE-2021-23337 | 未命中 |
-| 02 | [minimist@1.2.5](vulnerable/02-minimist-1.2.5.tgz) | 原型污染 | CVE-2021-44906 | 未命中 |
-| 03 | [jsonwebtoken@8.5.1](vulnerable/03-jsonwebtoken-8.5.1.tgz) | 令牌签名验证与密钥类型问题 | CVE-2022-23540 | 未命中 |
-| 04 | [tar@6.1.10](vulnerable/04-tar-6.1.10.tgz) | 路径穿越等归档处理问题 | CVE-2026-24842 | 未命中 |
-| 05 | [vm2@3.9.19](vulnerable/05-vm2-3.9.19.tgz) | 沙箱逃逸 | GHSA-248r-7h7q-cr24 | 未命中 |
-| 06 | [faker@6.6.6](broken-release/06-faker-6.6.6.tgz) | 异常发布，功能代码被移除 | GHSA-5w9c-rv96-fr7g | 声明的入口文件缺失 |
+本地使用 YARA 4.6.0 复扫了 ZIP 及其中 3 个文件。原始 1,704 条 VALHALLA 规则未命中，以下 3 条 AgentGuard 专项规则命中。规则源摘要见清单，使用其他版本复扫时结果可能不同。
 
-01–05 属于有漏洞的历史版本，不应仅凭版本认定为恶意软件。归档保留原包内容及其许可信息，第三方包沿用各自许可。
+| 文件 | 命中规则 | 复核依据 |
+| --- | --- | --- |
+| `package.json` | `NPM_Athena_Hooks_Install` | 安装前和安装后均声明运行同一入口脚本 |
+| `index.js` | `NPM_Athena_OAST_Profile` | 同时出现主机和用户信息采集、OAST 目标及 HTTP 或 DNS 回连特征 |
+| `index.js` | `NPM_Athena_Discord_Profile` | 同时出现主机和用户信息采集、Discord Webhook 和 HTTPS POST 特征 |
 
-## 07–11　恶意包的无执行能力替代样本
+静态扫描没有执行脚本，也没有验证实际外传。复核时请核对归档 SHA-256 和已扫描成员数。若工具跳过加密文件，应将结果记为扫描不完整。
 
-| 编号 | 原包与版本 | 原包问题标签 | 公告 | 仓库内测试包及复扫结果 |
-| --- | --- | --- | --- | --- |
-| 07 | email-template-generator@1.1.4 | 远程代码执行后门 | MAL-2026-21909 | [合成包](inert-fixtures/07-email-template-generator-1.1.4-INERT.tgz) · 远程模板渲染特征 |
-| 08 | log-input@1.0.7 | 用户输入外泄 | MAL-2026-21821 | [合成包](inert-fixtures/08-log-input-1.0.7-INERT.tgz) · 交互输入与网络提交特征 |
-| 09 | @skyzdev/baileys@2.0.7 | 仿冒库与会话劫持 | MAL-2026-21907 | [合成包](inert-fixtures/09-skyzdev-baileys-2.0.7-INERT.tgz) · 仅提示外部依赖 |
-| 10 | gadgethumans-mcp@1.0.15 | 钱包密钥窃取 | MAL-2026-21624 | [合成包](inert-fixtures/10-gadgethumans-mcp-1.0.15-INERT.tgz) · 密钥字段与网络请求特征 |
-| 11 | connect-express-redis@1.0.1 | 外部依赖投毒 | MAL-2026-21623 | [合成包](inert-fixtures/11-connect-express-redis-1.0.1-INERT.tgz) · 外部依赖与入口缺失 |
+## 来源与许可
 
-合成包使用独立名称、版本 `0.0.0` 和 `private: true`。脚本特征只存在于注释中，依赖标记仅在自定义字段中。它们用于验证匹配、归档解析和报告展示，不能用于验证真实的恶意行为或估算检出率。
+异常样本参考仓库为 [DataDog 恶意软件包数据集](https://github.com/DataDog/malicious-software-packages-dataset/tree/main)。本地 ZIP 与[上游同版本样本目录](https://github.com/DataDog/malicious-software-packages-dataset/tree/main/samples/npm/malicious_intent/%40athena-ui-components%40hooks/0.2.14)中的文件大小及 Git 对象 ID 一致，保留原始加密内容。文件名日期为数据集发现日期。
 
-## 如何复核
-
-在 [下载物扫描](http://127.0.0.1:8765/#scan) 选择单个归档，或按[离线配置说明](../../README.md#下载物扫描)将批量扫描目录设为本目录。保留原有样本目录配置时，可只使用单文件扫描。
-
-本次用 YARA 4.6.0 和 1,704 条 VALHALLA 规则复扫，原版未命中。另有 5 包触发 [npm 专项规则](../../guard/npm_signals.yar)，2 包触发入口结构检查，11 号同时触发两类检查，共 6 包需复核。未命中不能证明安全，版本漏洞应结合公告清单单独核对。
+数据集由 Datadog, Inc. 发布，随附其 [Apache 2.0 许可](LICENSE) 与 [版权声明](NOTICE)。
